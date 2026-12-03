@@ -32,7 +32,7 @@ bindgen = ["dep:uniffi", "uniffi/cli"]
 [dependencies]
 # feature `uniffi` でコアの derive + export を有効化し、staticlib にメタデータを集約する。
 handball-toolkit = { path = "../handball-toolkit", features = ["uniffi"] }
-uniffi = { version = "0.32", optional = true }
+uniffi = { version = "0.33", optional = true }
 
 [dev-dependencies]
 # async-trait / pollster は write 入口テスト（fake repository の trait 実装と、
