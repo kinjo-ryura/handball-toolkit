@@ -145,7 +145,7 @@ jobs:
       # Nix を単一ユーザーモードで /nix に直接入れる（約 5 秒）。cachix/install-nix-action の
       # マルチユーザー（daemon）方式より速く、下の cache-nix-action が /nix を丸ごと復元
       # できる形になる。flakes は既定で有効。GitHub からの取得には GITHUB_TOKEN を使う。
-      - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+      - uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
         if: steps.scope.outputs.docs_only != 'true'
 
       # /nix（store と DB）と Nix のフェッチャキャッシュを GitHub Actions のキャッシュに置く。
