@@ -60,12 +60,12 @@ handball-toolkit 0.22.4 の配布物（iOS / macOS の staticlib・Android の `
 | toml_parser | 1.1.2+spec-1.1.0 | [MIT](#license-15) | [ソース](https://crates.io/crates/toml_parser/1.1.2+spec-1.1.0) |
 | toml_writer | 1.1.2+spec-1.1.0 | [MIT](#license-15) | [ソース](https://crates.io/crates/toml_writer/1.1.2+spec-1.1.0) |
 | unicode-ident | 1.0.24 | [MIT](#license-0)・[Unicode-3.0](#license-21) | [ソース](https://crates.io/crates/unicode-ident/1.0.24) |
-| uniffi | 0.32.2 | [MPL-2.0](#license-20) | [ソース](https://crates.io/crates/uniffi/0.32.2) |
-| uniffi_core | 0.32.2 | [MPL-2.0](#license-20) | [ソース](https://crates.io/crates/uniffi_core/0.32.2) |
-| uniffi_internal_macros | 0.32.2 | [MPL-2.0](#license-20) | [ソース](https://crates.io/crates/uniffi_internal_macros/0.32.2) |
-| uniffi_macros | 0.32.2 | [MPL-2.0](#license-20) | [ソース](https://crates.io/crates/uniffi_macros/0.32.2) |
-| uniffi_meta | 0.32.2 | [MPL-2.0](#license-20) | [ソース](https://crates.io/crates/uniffi_meta/0.32.2) |
-| uniffi_pipeline | 0.32.2 | [MPL-2.0](#license-20) | [ソース](https://crates.io/crates/uniffi_pipeline/0.32.2) |
+| uniffi | 0.33.0 | [MPL-2.0](#license-20) | [ソース](https://crates.io/crates/uniffi/0.33.0) |
+| uniffi_core | 0.33.0 | [MPL-2.0](#license-20) | [ソース](https://crates.io/crates/uniffi_core/0.33.0) |
+| uniffi_internal_macros | 0.33.0 | [MPL-2.0](#license-20) | [ソース](https://crates.io/crates/uniffi_internal_macros/0.33.0) |
+| uniffi_macros | 0.33.0 | [MPL-2.0](#license-20) | [ソース](https://crates.io/crates/uniffi_macros/0.33.0) |
+| uniffi_meta | 0.33.0 | [MPL-2.0](#license-20) | [ソース](https://crates.io/crates/uniffi_meta/0.33.0) |
+| uniffi_pipeline | 0.33.0 | [MPL-2.0](#license-20) | [ソース](https://crates.io/crates/uniffi_pipeline/0.33.0) |
 | uuid | 1.29.3 | [MIT](#license-18) | [ソース](https://crates.io/crates/uuid/1.29.3) |
 | wasm-bindgen | 0.2.121 | [MIT](#license-4) | [ソース](https://crates.io/crates/wasm-bindgen/0.2.121) |
 | wasm-bindgen-macro | 0.2.121 | [MIT](#license-4) | [ソース](https://crates.io/crates/wasm-bindgen-macro/0.2.121) |
@@ -688,7 +688,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### <a id="license-20"></a>Mozilla Public License 2.0（MPL-2.0）
 
-適用: uniffi 0.32.2、uniffi_core 0.32.2、uniffi_internal_macros 0.32.2、uniffi_macros 0.32.2、uniffi_meta 0.32.2、uniffi_pipeline 0.32.2
+適用: uniffi 0.33.0、uniffi_core 0.33.0、uniffi_internal_macros 0.33.0、uniffi_macros 0.33.0、uniffi_meta 0.33.0、uniffi_pipeline 0.33.0
 
 ```
 Mozilla Public License Version 2.0

@@ -549,54 +549,54 @@
     },
     {
       "name": "uniffi",
-      "version": "0.32.2",
+      "version": "0.33.0",
       "origin": "registry",
-      "sourceUrl": "https://crates.io/crates/uniffi/0.32.2",
+      "sourceUrl": "https://crates.io/crates/uniffi/0.33.0",
       "licenseIndexes": [
         20
       ]
     },
     {
       "name": "uniffi_core",
-      "version": "0.32.2",
+      "version": "0.33.0",
       "origin": "registry",
-      "sourceUrl": "https://crates.io/crates/uniffi_core/0.32.2",
+      "sourceUrl": "https://crates.io/crates/uniffi_core/0.33.0",
       "licenseIndexes": [
         20
       ]
     },
     {
       "name": "uniffi_internal_macros",
-      "version": "0.32.2",
+      "version": "0.33.0",
       "origin": "registry",
-      "sourceUrl": "https://crates.io/crates/uniffi_internal_macros/0.32.2",
+      "sourceUrl": "https://crates.io/crates/uniffi_internal_macros/0.33.0",
       "licenseIndexes": [
         20
       ]
     },
     {
       "name": "uniffi_macros",
-      "version": "0.32.2",
+      "version": "0.33.0",
       "origin": "registry",
-      "sourceUrl": "https://crates.io/crates/uniffi_macros/0.32.2",
+      "sourceUrl": "https://crates.io/crates/uniffi_macros/0.33.0",
       "licenseIndexes": [
         20
       ]
     },
     {
       "name": "uniffi_meta",
-      "version": "0.32.2",
+      "version": "0.33.0",
       "origin": "registry",
-      "sourceUrl": "https://crates.io/crates/uniffi_meta/0.32.2",
+      "sourceUrl": "https://crates.io/crates/uniffi_meta/0.33.0",
       "licenseIndexes": [
         20
       ]
     },
     {
       "name": "uniffi_pipeline",
-      "version": "0.32.2",
+      "version": "0.33.0",
       "origin": "registry",
-      "sourceUrl": "https://crates.io/crates/uniffi_pipeline/0.32.2",
+      "sourceUrl": "https://crates.io/crates/uniffi_pipeline/0.33.0",
       "licenseIndexes": [
         20
       ]
