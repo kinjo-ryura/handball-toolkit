@@ -90,7 +90,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
 
-      - uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+      - uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
 
       # ci.yml が main で保存した Nix store を復元だけする（保存すると main のキャッシュを
       # 押し出す。ci.yml の「保存は main だけ」）。Dependabot の cargo の PR は flake を
