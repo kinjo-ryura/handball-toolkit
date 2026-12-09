@@ -78,7 +78,8 @@
             "endVideoElapsedSeconds": null
           },
           "title": null,
-          "note": null
+          "note": null,
+          "whistleVideoElapsedSeconds": 121.5
         }
       }
     },

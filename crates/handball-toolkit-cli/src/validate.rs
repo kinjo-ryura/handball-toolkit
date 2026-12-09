@@ -122,7 +122,12 @@ pub fn read_match_file(path: &Path, report: &mut RunReport) -> Option<SampleMatc
 
 fn decode_match_text(label: &str, text: &str, report: &mut RunReport) -> Option<SampleMatchDtoV2> {
     match serde_json::from_str::<SampleMatchDtoV2>(text) {
-        Ok(dto) => Some(dto),
+        Ok(dto) => {
+            // DTO に載らない欄の検査は、試合本体を読む唯一の入口のここで生の JSON から行う
+            // （単体ファイルとコーパスの両方がここを通る）。
+            check_goal_whistles(label, text, &dto, report);
+            Some(dto)
+        }
         Err(error) => {
             report.findings.push(Finding::new(
                 label,
@@ -645,6 +650,80 @@ fn check_unexpected_anchor_end(label: &str, dto: &SampleMatchDtoV2, report: &mut
         );
         finding.fact_index = Some(index);
         finding.fact_id = fact.fact_id.map(|id| id.to_string());
+        report.findings.push(finding);
+    }
+}
+
+/// 得点の笛の秒（`play.whistleVideoElapsedSeconds`。handball-project#891）の検査。
+///
+/// 審判が得点の笛を鳴らした動画の秒を、得点の play に任意で持たせる欄（SCHEMA.md）。アプリは読まず、
+/// 切り抜きの道具が「少なくとも笛まで流す」ために読む。DTO（`SamplePlayFactDtoV2`）は FFI の型
+/// （uniffi Record）なので、アプリが使わない欄を足すと各シェルの取り込みと版上げまで波及する。
+/// そこで DTO には足さず、生の JSON から読む（serde は未知のキーを捨てるので、DTO 越しには見えない）。
+///
+/// - 得点（`goal`）以外の play に付いている → `unexpectedWhistle`
+/// - 数でない → `invalidWhistle`
+/// - 得点の anchor に `videoClock` が無い（笛の秒は動画の秒）→ `whistleWithoutVideoClock`
+/// - 得点の秒より前 → `whistleBeforeGoal`（得点は笛より前に起きる）
+///
+/// `null` は欄が無いのと同じに扱う（SCHEMA.md の任意フィールドの書き方）。
+fn check_goal_whistles(label: &str, text: &str, dto: &SampleMatchDtoV2, report: &mut RunReport) {
+    let Ok(value) = serde_json::from_str::<Value>(text) else {
+        return;
+    };
+    let Some(facts) = value.get("facts").and_then(Value::as_array) else {
+        return;
+    };
+    for (index, fact) in facts.iter().enumerate() {
+        let Some(payload) = fact.get("payload") else {
+            continue;
+        };
+        if payload.get("kind").and_then(Value::as_str) != Some("play") {
+            continue;
+        }
+        let Some(play) = payload.get("play") else {
+            continue;
+        };
+        let whistle = match play.get("whistleVideoElapsedSeconds") {
+            None | Some(Value::Null) => continue,
+            Some(whistle) => whistle,
+        };
+        let play_kind = play.get("kind").and_then(Value::as_str).unwrap_or_default();
+        let goal_video = play
+            .get("anchor")
+            .and_then(|anchor| anchor.get("videoClock"))
+            .and_then(|clock| clock.get("elapsedSeconds"))
+            .and_then(Value::as_f64);
+        let issue = if play_kind != "goal" {
+            corpus_issue(
+                "unexpectedWhistle",
+                json!({"playKind": play_kind, "whistleVideoElapsedSeconds": whistle}),
+            )
+        } else if let Some(seconds) = whistle.as_f64() {
+            match goal_video {
+                None => corpus_issue(
+                    "whistleWithoutVideoClock",
+                    json!({"whistleVideoElapsedSeconds": seconds}),
+                ),
+                Some(goal) if seconds < goal => corpus_issue(
+                    "whistleBeforeGoal",
+                    json!({"goalVideoElapsedSeconds": goal, "whistleVideoElapsedSeconds": seconds}),
+                ),
+                Some(_) => continue,
+            }
+        } else {
+            corpus_issue(
+                "invalidWhistle",
+                json!({"whistleVideoElapsedSeconds": whistle}),
+            )
+        };
+        let mut finding = Finding::new(label, Stage::Corpus, issue);
+        finding.fact_index = Some(index);
+        finding.fact_id = dto
+            .facts
+            .get(index)
+            .and_then(|fact_dto| fact_dto.fact_id)
+            .map(|id| id.to_string());
         report.findings.push(finding);
     }
 }

@@ -91,6 +91,111 @@ fn competition_listed_match_is_checked_against_its_body() {
     );
 }
 
+/// 得点の笛の秒（`play.whistleVideoElapsedSeconds`。handball-project#891）の検査。
+///
+/// corpus-ok の 2026-01-01 の得点（videoClock 120 秒）は笛 121.5 秒を持ち、`corpus_ok_has_no_findings` が
+/// 「正しい笛は指摘しない」の証拠になっている。ここでは、その試合の得点を 1 か所ずつ壊して、どれも
+/// その fact を名指しすることを固定する。DTO に載らない欄なので、生の JSON から読めていることの証拠でもある。
+#[test]
+fn goal_whistle_is_checked() {
+    /// (名前, 得点の play の壊し方, 出るはずの code)。
+    type WhistleCase = (
+        &'static str,
+        fn(&mut serde_json::Value),
+        Option<&'static str>,
+    );
+    let dir = std::env::temp_dir().join(format!(
+        "handball-toolkit-cli-whistle-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let base: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(fixture(
+            "corpus-ok/matches/2026-01-01-tigers-vs-falcons.json",
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+
+    let cases: [WhistleCase; 6] = [
+        // 得点の秒と同じ笛は通す（境目）。
+        (
+            "same-second",
+            |play| play["whistleVideoElapsedSeconds"] = 120.0.into(),
+            None,
+        ),
+        // null は欄が無いのと同じ。
+        (
+            "null",
+            |play| play["whistleVideoElapsedSeconds"] = serde_json::Value::Null,
+            None,
+        ),
+        (
+            "before-goal",
+            |play| play["whistleVideoElapsedSeconds"] = 119.9.into(),
+            Some("whistleBeforeGoal"),
+        ),
+        (
+            "not-number",
+            |play| play["whistleVideoElapsedSeconds"] = "121.5".into(),
+            Some("invalidWhistle"),
+        ),
+        // 得点以外の play には付けない。
+        (
+            "not-goal",
+            |play| play["kind"] = "shotMissed".into(),
+            Some("unexpectedWhistle"),
+        ),
+        // 動画の秒を持たない得点（matchClock だけ）には付けない。
+        (
+            "no-video-clock",
+            |play| {
+                play["anchor"] = serde_json::json!({
+                    "kind": "matchClock", "matchClock": {"elapsedSeconds": 120.0}, "videoClock": null,
+                    "endMatchElapsedSeconds": null, "endVideoElapsedSeconds": null
+                })
+            },
+            Some("whistleWithoutVideoClock"),
+        ),
+    ];
+    for (name, mutate, expected) in cases {
+        let mut doc = base.clone();
+        mutate(&mut doc["facts"][1]["payload"]["play"]);
+        let path = dir.join(format!("{name}.json"));
+        std::fs::write(&path, serde_json::to_string(&doc).unwrap()).unwrap();
+        let mut report = RunReport::default();
+        validate_file(&path, &mut report);
+        let whistle_findings: Vec<_> = report
+            .findings
+            .iter()
+            .filter(|finding| {
+                finding
+                    .issue
+                    .get("code")
+                    .and_then(|value| value.as_str())
+                    .is_some_and(|code| code.to_lowercase().contains("whistle"))
+            })
+            .collect();
+        match expected {
+            None => assert!(whistle_findings.is_empty(), "{name}: {whistle_findings:#?}"),
+            Some(code) => {
+                assert_eq!(whistle_findings.len(), 1, "{name}: {:#?}", report.findings);
+                let finding = whistle_findings[0];
+                assert_eq!(finding.issue["code"].as_str(), Some(code), "{name}");
+                assert_eq!(finding.severity, Severity::Error, "{name}");
+                assert_eq!(finding.fact_index, Some(1), "{name}");
+                assert_eq!(
+                    finding.fact_id.as_deref(),
+                    Some("22222222-2222-2222-2222-222222222222"),
+                    "{name}"
+                );
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// corpus-ok を一時ディレクトリへ写し、試合の一覧を root 直下から `matches/index.json` へ移す
 /// （3 つの一覧が `matches/` / `highlights/` / `competitions/` に揃う構成。handball-project#588）。
 fn nested_layout_corpus(name: &str) -> PathBuf {

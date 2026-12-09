@@ -243,7 +243,7 @@ gh release create v0.22.4 target/aar/handball-toolkit-0.22.4.aar \
 
 ```bash
 # 配信データのルートを一括検証（index ↔ ファイル突合 + スコア / factCount / hasVideo / date / チーム名の転記整合
-#                    + index の date 降順 / slug 先頭日付 / factID 重複 / play の anchor end
+#                    + index の date 降順 / slug 先頭日付 / factID 重複 / play の anchor end / 得点の笛の秒
 #                    + 大会 competitions/ の一覧（部門を持つ大会は部門ごと）と本体の突合・節（round）の並び・表（tables）の形
 #                    + 一覧の項目の短い名前（homeTeamShortName / awayTeamShortName）と表の凡例（legend）の形）
 cargo run -p handball-toolkit-cli -- validate path/to/match-data
