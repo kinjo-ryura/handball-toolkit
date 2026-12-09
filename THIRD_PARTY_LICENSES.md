@@ -43,10 +43,10 @@ handball-toolkit 0.22.4 の配布物（iOS / macOS の staticlib・Android の `
 | quote | 1.0.46 | [MIT](#license-0) | [ソース](https://crates.io/crates/quote/1.0.46) |
 | rustix | 1.1.4 | [MIT](#license-0) | [ソース](https://crates.io/crates/rustix/1.1.4) |
 | semver | 1.0.28 | [MIT](#license-0) | [ソース](https://crates.io/crates/semver/1.0.28) |
-| serde | 1.0.229 | [MIT](#license-0) | [ソース](https://crates.io/crates/serde/1.0.229) |
-| serde_core | 1.0.229 | [MIT](#license-0) | [ソース](https://crates.io/crates/serde_core/1.0.229) |
-| serde_derive | 1.0.229 | [MIT](#license-0) | [ソース](https://crates.io/crates/serde_derive/1.0.229) |
-| serde_json | 1.0.154 | [MIT](#license-0) | [ソース](https://crates.io/crates/serde_json/1.0.154) |
+| serde | 1.0.230 | [MIT](#license-0) | [ソース](https://crates.io/crates/serde/1.0.230) |
+| serde_core | 1.0.230 | [MIT](#license-0) | [ソース](https://crates.io/crates/serde_core/1.0.230) |
+| serde_derive | 1.0.230 | [MIT](#license-0) | [ソース](https://crates.io/crates/serde_derive/1.0.230) |
+| serde_json | 1.0.157 | [MIT](#license-0) | [ソース](https://crates.io/crates/serde_json/1.0.157) |
 | serde_spanned | 1.1.1 | [MIT](#license-15) | [ソース](https://crates.io/crates/serde_spanned/1.1.1) |
 | siphasher | 1.0.3 | [MIT](#license-9) | [ソース](https://crates.io/crates/siphasher/1.0.3) |
 | static_assertions | 1.1.0 | [MIT](#license-16) | [ソース](https://crates.io/crates/static_assertions/1.1.0) |
@@ -78,7 +78,7 @@ handball-toolkit 0.22.4 の配布物（iOS / macOS の staticlib・Android の `
 
 ### <a id="license-0"></a>MIT License（MIT）
 
-適用: anyhow 1.0.103、async-trait 0.1.92、camino 1.2.4、cargo-platform 0.3.3、cargo_metadata 0.23.1、fastrand 2.4.1、itoa 1.0.18、linux-raw-sys 0.12.1、once_cell 1.21.4、proc-macro2 1.0.106、quote 1.0.46、rustix 1.1.4、semver 1.0.28、serde 1.0.229、serde_core 1.0.229、serde_derive 1.0.229、serde_json 1.0.154、syn 2.0.118、syn 3.0.10、thiserror 2.0.18、thiserror-impl 2.0.18、unicode-ident 1.0.24、zmij 1.0.21
+適用: anyhow 1.0.103、async-trait 0.1.92、camino 1.2.4、cargo-platform 0.3.3、cargo_metadata 0.23.1、fastrand 2.4.1、itoa 1.0.18、linux-raw-sys 0.12.1、once_cell 1.21.4、proc-macro2 1.0.106、quote 1.0.46、rustix 1.1.4、semver 1.0.28、serde 1.0.230、serde_core 1.0.230、serde_derive 1.0.230、serde_json 1.0.157、syn 2.0.118、syn 3.0.10、thiserror 2.0.18、thiserror-impl 2.0.18、unicode-ident 1.0.24、zmij 1.0.21
 
 ```
 Permission is hereby granted, free of charge, to any
