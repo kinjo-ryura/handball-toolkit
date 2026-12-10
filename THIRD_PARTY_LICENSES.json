@@ -305,18 +305,18 @@
     },
     {
       "name": "jiff",
-      "version": "1.0.3",
+      "version": "1.1.0",
       "origin": "registry",
-      "sourceUrl": "https://crates.io/crates/jiff/1.0.3",
+      "sourceUrl": "https://crates.io/crates/jiff/1.1.0",
       "licenseIndexes": [
         13
       ]
     },
     {
       "name": "jiff-core",
-      "version": "1.0.2",
+      "version": "1.1.1",
       "origin": "registry",
-      "sourceUrl": "https://crates.io/crates/jiff-core/1.0.2",
+      "sourceUrl": "https://crates.io/crates/jiff-core/1.1.1",
       "licenseIndexes": [
         13
       ]
