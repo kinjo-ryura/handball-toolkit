@@ -34,6 +34,9 @@ Rust 実装の出力が `expected/` と一致することをパリティテス�
 取り込んでいる。`match.date` も projection に現れず期待値に含まれないため、同様に再 dump は
 していない。
 
+`.timer` 2 件の 7m スローの得点に note「7mスロー成功」を足した入力更新（handball-project#906）も
+取り込んでいる。`note` も projection に現れず期待値に含まれないため、再 dump はしていない。
+
 **期待値を意図的にオラクルから逸らした箇所が 1 つある**（handball-project#177、2026-08-18）:
 `liveSamples[].availableActions.canRecordFreeNote` は、凍結オラクルが `timeout` / `paused` /
 `betweenPhases` / `ended` で true を返すのに対し、現在の Rust コアは `playing` でのみ true
