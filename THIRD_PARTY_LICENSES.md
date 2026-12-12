@@ -33,8 +33,8 @@ handball-toolkit 0.22.5 の配布物（iOS / macOS の staticlib・Android の `
 | heck | 0.5.0 | [MIT](#license-11) | [ソース](https://crates.io/crates/heck/0.5.0) |
 | indexmap | 2.14.0 | [MIT](#license-12) | [ソース](https://crates.io/crates/indexmap/2.14.0) |
 | itoa | 1.0.18 | [MIT](#license-0) | [ソース](https://crates.io/crates/itoa/1.0.18) |
-| jiff | 1.0.3 | [MIT](#license-13) | [ソース](https://crates.io/crates/jiff/1.0.3) |
-| jiff-core | 1.0.2 | [MIT](#license-13) | [ソース](https://crates.io/crates/jiff-core/1.0.2) |
+| jiff | 1.1.0 | [MIT](#license-13) | [ソース](https://crates.io/crates/jiff/1.1.0) |
+| jiff-core | 1.1.1 | [MIT](#license-13) | [ソース](https://crates.io/crates/jiff-core/1.1.1) |
 | libc | 0.2.186 | [MIT](#license-14) | [ソース](https://crates.io/crates/libc/0.2.186) |
 | linux-raw-sys | 0.12.1 | [MIT](#license-0) | [ソース](https://crates.io/crates/linux-raw-sys/0.12.1) |
 | memchr | 2.8.3 | [MIT](#license-13) | [ソース](https://crates.io/crates/memchr/2.8.3) |
@@ -484,7 +484,7 @@ DEALINGS IN THE SOFTWARE.
 
 ### <a id="license-13"></a>MIT License（MIT）
 
-適用: jiff 1.0.3、jiff-core 1.0.2、memchr 2.8.3
+適用: jiff 1.1.0、jiff-core 1.1.1、memchr 2.8.3
 
 ```
 The MIT License (MIT)
