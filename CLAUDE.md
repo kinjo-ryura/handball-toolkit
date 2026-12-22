@@ -14,7 +14,7 @@
 **main へ直接 push できない。** ruleset [`protect-main`](https://github.com/kinjo-ryura/handball-toolkit/rules/19753789) が **直 push / force push / main の削除を禁止し、PR 必須 + CI の `check` ジョブ green 必須**にしている。bypass actor は無しなので**オーナーでも通らない**。docs 1 行の修正でもブランチを切る。
 
 ブランチ（prefix は `feat/` `fix/` `ci/` `docs/`）→ `gh pr create`（本文に関連 Issue）→ `gh pr checks --watch`
-→ **merge は人が GitHub の画面で行う**（Claude Code は `gh pr merge` を打たない。required approvals は 0 だが、merge の判断は人に残す）
+→ **自分たちの PR（Dependabot も含む）は、Claude Code が `gh pr merge <N> -R kinjo-ryura/handball-toolkit --auto --merge` で予約する**（CI の `check` が通ると merge される）。**fork からの PR は人が GitHub の画面で merge する**
 → merge 後に `git switch main && git pull`。
 
 - **push 前にローカルで `cargo fmt --all --check` / `cargo clippy --workspace --all-targets -- -D warnings` / `cargo test --workspace` を通す。** CI の `check` が同じものを走らせるので、落ちると 1 往復まるごと待つことになる
