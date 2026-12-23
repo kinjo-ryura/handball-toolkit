@@ -305,9 +305,9 @@
     },
     {
       "name": "jiff",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "origin": "registry",
-      "sourceUrl": "https://crates.io/crates/jiff/1.1.0",
+      "sourceUrl": "https://crates.io/crates/jiff/1.1.1",
       "licenseIndexes": [
         13
       ]
