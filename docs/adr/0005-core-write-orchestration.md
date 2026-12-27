@@ -165,7 +165,8 @@ pub struct ImportWriteBatch {
 
 - **なぜ分けるか**: `save_match` は upsert なので、passthrough のままだと「Mac で Match Window を開いたまま Main Window から試合を削除 → その Inspector で編集」だけで fact 0 件の試合が作り直される。**窓を閉じるだけでは塞がらない** — Match Info の Inspector は閉じる瞬間に未保存のタイトルを保存する（`onDisappear`）
 - **形**: `load_match` → 読めなければ発火せずその失敗を返す → `save_match`。**trait は変えない**（既存の read を使う）ので、各シェルの repository 実装は追随不要。エラーは `load_match` の失敗をそのまま運び、新しいエラーコードは足さない
-- **`record_save_match` は新規作成用として残す**（試合作成フォーム・UI テストの seed）。検証を掛けないのは両入口とも同じ
+- **`record_save_match` は新規作成用として残す**（試合作成フォーム・UI テストの seed）。検証は掛けない
+- **更新の入口はハイライトのタイトル（R11）だけを検証する（2026-12-27 追記 — handball-project#1023）**。空のまま保存できると、その後の fact の書き込みがすべて R11 で拒否され、記録を続けられなくなる。見るのは保存する値だけで、何を変えた更新かは問わない — すでに空の試合は、タイトルを入れる更新だけが通る。既存の試合のヘッダを書き換える `record_replace_video_source` も同じ検証を通し、`import_commit_batch` も fact 0 件のファイルのために試合ヘッダの段で見る
 - 読んでから保存するまでの窓は残る（context をまたぐ排他は無い）。保証クラスは `append_fact` の試合確認（#330）と同じ best-effort
 
 **動画ソースの差し替えは移行と別の入口にする（2026-08-31 追記 — handball-project#267）**: 既存の動画試合の動画ソースだけを差し替える経路（YouTube ↔ ローカル）を、`commit_video_migration` とは**別の入口** `record_replace_video_source` として足す。計画層は `write::video_source_replacement_plan`（configuration in → configuration out の純粋関数）。
