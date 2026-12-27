@@ -8,7 +8,8 @@ use super::{MatchClock, VideoClock};
 ///
 /// - `MatchClock`: 手動時計で記録（タイマーモード）
 /// - `VideoClock`: 動画を見ながら記録（動画モード / ハイライト）
-/// - `Both`: 強制 sync point（動画カット復旧などの override 専用、平常時は使わない）
+/// - `Both`: 試合時計と動画の対応を固定する。タイマーから動画への移行（`video_migration_plan`）が
+///   phase と中断に書く。ふだんの記録では書かない（片方から計算できる値を二重に持たない）
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]

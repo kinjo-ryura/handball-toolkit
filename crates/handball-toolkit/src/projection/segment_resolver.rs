@@ -15,7 +15,8 @@ use super::time_segment::{TimeSegment, TimeSegmentKind};
 /// - 累積秒ベース（`MatchClock` から `phase` 削除）
 /// - PhaseStart fact 自身が `[start, end]` を持つ（range projection で phase 逆引き）
 /// - Stoppage fact（video mode は range、timer mode は marker）で running segment を carve
-/// - `Both` anchor は強制 re-anchor（baseline rolling forward）
+/// - PhaseStart の `Both` は強制 re-anchor（baseline rolling forward）。Stoppage の `Both` の
+///   matchClock は読まない（動画秒だけで carve する）
 /// - shootout は degenerate（matchClock 累積秒は phase 開始値で固定、videoClock のみ進行）
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Object))]
@@ -274,6 +275,10 @@ fn build_rolling(sorted_phases: &[PhaseEntry], all_stoppages: &[StoppageEntry]) 
 
 /// 1 phase 内の stoppage を抽出 + start 順 sort。
 /// phase が videoClock を持つ場合は videoClock で in-range 判定、持たない場合は matchClock。
+///
+/// **videoClock を持つ phase の中で、videoClock の無い stoppage は黙って飛ばす。** 止まっていた秒数が
+/// 引かれないので、その後ろの導出値はずれたまま返る（エラーにならない）。動画への移行が途中の
+/// fact 列を渡すときは、その stoppage より後ろの値を信用しない。
 fn stoppages_contained<'a>(
     payload: &PhaseStartPayload,
     phase_start: f64,

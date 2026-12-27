@@ -7,8 +7,9 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 pub enum VideoProvider {
     Youtube,
-    /// 端末「写真」(Photos) 内のローカル動画。`external_id` = PHAsset の localIdentifier
-    /// （端末固有。別端末・復元後は無効。詳細は HandballRecorder の CONTEXT.md「動画ソース」）。
+    /// 端末の中の動画。**`external_id` はそれを書いた端末でしか通じない**（別の端末・復元後は無効）。
+    /// 指すものも OS で違い、iOS は「写真」の PHAsset の localIdentifier、macOS はアプリが発行した
+    /// 不透明なキー。値の形から種類を決めてかからない。
     Local,
 }
 

@@ -366,8 +366,7 @@ pub struct SampleVideoSourceDtoV2 {
     #[cfg_attr(feature = "uniffi", uniffi(default = None))]
     pub cloud_identifier: Option<String>,
     /// `"local"` のみ。送り側で紐付いていた動画の尺（秒）。受け取った端末で動画を選び直す
-    /// とき、別の切り出しへ差し替えて fact の時刻が静かにずれるのを止めるために比べる
-    /// （Recorder `CONTEXT.md`「動画ソースの差し替えは移行と別の操作」の条件 (b)）。
+    /// とき、別の切り出しへ差し替えて fact の時刻が静かにずれるのを止めるために比べる。
     /// **optional** — `cloud_identifier` と同じ理由。
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "uniffi", uniffi(default = None))]

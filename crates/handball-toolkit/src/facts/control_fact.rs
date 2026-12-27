@@ -21,7 +21,8 @@ pub enum ControlFact {
 
 /// PhaseStart の payload。
 ///
-/// `end_anchor` は常に値あり（生成時に必ずユーザー入力ダイアログを経由する不変条件）。
+/// `end_anchor` は常に値あり。動画モードでは「開始 + 規定長」の予測で入り、phase を終えるときに
+/// 実際の位置へ置き直す（`record_end_phase`）。
 /// 規定長は `end_anchor.elapsed_seconds - start_anchor.elapsed_seconds` で導出。
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]

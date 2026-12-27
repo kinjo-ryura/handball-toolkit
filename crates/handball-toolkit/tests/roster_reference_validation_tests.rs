@@ -1,7 +1,6 @@
 //! 移植元: `Tests/RecorderDomainTests/RosterReferenceValidationTests.swift`。
 //!
 //! RosterContext.known_player_ids による dangling（削除済み等）player 参照の blocking 検出。
-//! HandballRecorder CONTEXT.md「dangling は blocking 検出」要件に対応する回帰テスト。
 
 use std::collections::{BTreeMap, BTreeSet};
 
