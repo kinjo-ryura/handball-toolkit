@@ -17,5 +17,5 @@ pub use fact_validator::{
     RosterContext, has_anchor_mismatched_with_configuration, validate_control_fact,
     validate_match_fact, validate_play_fact, validate_possession_fact,
 };
-pub use match_validator::validate_match;
+pub use match_validator::{validate_highlight_title, validate_match};
 pub use match_write_validator::{validate_append, validate_delete, validate_update};

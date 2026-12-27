@@ -667,6 +667,85 @@ fn 読めない試合の更新は発火せず_load_の失敗を返す() {
     assert!(repo.saved_matches().is_empty(), "読めなければ発火しない");
 }
 
+/// R11（handball-project#1023）: ハイライトは、タイトルの無いヘッダを保存しない。
+#[test]
+fn タイトルの無いハイライトの更新は発火せず_validation_failed() {
+    for title in [None, Some(String::new()), Some(" \u{3000}\n".to_string())] {
+        let repo = Arc::new(highlight_repo());
+        let mut updated = repo.match_.clone();
+        updated.title = title.clone();
+
+        let result = run(record_update_match(repo.clone(), updated));
+
+        assert_eq!(result, Err(missing_highlight_title()), "title = {title:?}");
+        assert!(repo.saved_matches().is_empty(), "違反時は発火しない");
+    }
+}
+
+/// すでにタイトルが空の試合は、ほかの項目の更新を通さず、タイトルを入れる更新だけを通す。
+#[test]
+fn タイトルが空で保存済みのハイライトはタイトルを入れる更新だけが通る() {
+    let mut repo = highlight_repo();
+    repo.match_.title = None;
+    let repo = Arc::new(repo);
+
+    let mut flipped = repo.match_.clone();
+    flipped.is_home_on_left = false;
+    assert_eq!(
+        run(record_update_match(repo.clone(), flipped)),
+        Err(missing_highlight_title())
+    );
+    assert_eq!(
+        run(record_replace_video_source(
+            repo.clone(),
+            match_id(),
+            local_video_source()
+        )),
+        Err(missing_highlight_title())
+    );
+    assert!(repo.saved_matches().is_empty(), "違反時は発火しない");
+
+    let mut titled = repo.match_.clone();
+    titled.title = Some("ゴール集".to_string());
+    assert_eq!(
+        run(record_update_match(repo.clone(), titled.clone())),
+        Ok(())
+    );
+    assert_eq!(repo.saved_matches(), vec![titled]);
+}
+
+/// タイトルが必須なのはハイライトだけ。タイマーと動画の試合は、タイトルを消して保存できる。
+#[test]
+fn ハイライトでない試合はタイトルが無くても更新できる() {
+    for configuration in [
+        timer_match().configuration,
+        MatchConfiguration::Video(poc_video_source()),
+    ] {
+        let repo = Arc::new(FakeRepo::new(Vec::new()).with_configuration(configuration));
+        let mut untitled = repo.match_.clone();
+        untitled.title = None;
+
+        assert_eq!(
+            run(record_update_match(repo.clone(), untitled.clone())),
+            Ok(())
+        );
+        assert_eq!(repo.saved_matches(), vec![untitled]);
+    }
+}
+
+fn highlight_repo() -> FakeRepo {
+    FakeRepo::new(Vec::new())
+        .with_configuration(MatchConfiguration::VideoHighlight(poc_video_source()))
+}
+
+fn missing_highlight_title() -> CoreWriteError {
+    CoreWriteError::ValidationFailed {
+        issues: vec![DomainValidationIssue::Timeline(
+            TimelineValidationError::VideoHighlightMissingTitle,
+        )],
+    }
+}
+
 // ── entity CRUD 入口（実装順序 5）──
 
 /// 素朴 CRUD の team-scope fake。使用中判定がコア側にあることを削除の発火有無で観測する。
@@ -1207,10 +1286,7 @@ fn 動画ソース差し替えは_config_だけを保存し_fact_を_1_件も書
 
 #[test]
 fn 動画ソース差し替えは_highlight_の_variant_を保つ() {
-    let repo = Arc::new(
-        FakeRepo::new(Vec::new())
-            .with_configuration(MatchConfiguration::VideoHighlight(poc_video_source())),
-    );
+    let repo = Arc::new(highlight_repo());
     assert_eq!(
         run(record_replace_video_source(
             repo.clone(),

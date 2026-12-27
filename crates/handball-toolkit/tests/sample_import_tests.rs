@@ -7,6 +7,7 @@
 
 use std::collections::HashMap;
 
+use handball_toolkit::configuration::{MatchConfiguration, VideoProvider, VideoSource};
 use handball_toolkit::entities::{Player, Team};
 use handball_toolkit::facts::{ControlFact, MatchFactPayload};
 use handball_toolkit::ids::{PlayerId, TeamId};
@@ -17,7 +18,9 @@ use handball_toolkit::sample_dto::{
     SampleTeamDtoV2, SampleTeamsDtoV2, SampleTimerConfigurationDtoV2, SampleVideoClockDtoV2,
 };
 use handball_toolkit::timestamp::Timestamp;
-use handball_toolkit::validation::{DomainValidationIssue, MatchValidationError};
+use handball_toolkit::validation::{
+    DomainValidationIssue, MatchValidationError, TimelineValidationError,
+};
 
 use handball_toolkit::sample_import::{
     ExistingSnapshot, ImportDecisions, PlayerTarget, TeamOption, TeamTarget, default_decisions,
@@ -579,7 +582,33 @@ fn import_commit_batch_validates_match_header_even_without_facts() {
     );
 }
 
-/// 両側が別チームなら従来どおり組める（上 2 件の対照）。
+/// タイトルの無いハイライトは、fact 0 件でも落ちる（R11・handball-project#1023）。
+///
+/// fact があれば `validate_append` が同じ R11 で落とす。0 件の試合はそこを通らない。
+#[test]
+fn import_commit_batch_rejects_untitled_highlight_even_without_facts() {
+    let dto = import_dto(vec![]);
+    let decisions = ImportDecisions {
+        home_team: TeamTarget::CreateNew,
+        away_team: TeamTarget::CreateNew,
+        players: HashMap::new(),
+    };
+    let mut plan = import_commit_plan(&dto, &decisions, sequential_ids()).unwrap();
+    plan.r#match.title = None;
+    plan.r#match.configuration = MatchConfiguration::VideoHighlight(VideoSource {
+        provider: VideoProvider::Youtube,
+        external_id: "highlight".to_string(),
+    });
+
+    assert_eq!(
+        import_commit_batch(plan, &[]),
+        Err(vec![DomainValidationIssue::Timeline(
+            TimelineValidationError::VideoHighlightMissingTitle
+        )])
+    );
+}
+
+/// 両側が別チームなら従来どおり組める（上の 3 件の対照）。
 #[test]
 fn import_commit_batch_accepts_distinct_teams_on_each_side() {
     let home = team("ホーム");

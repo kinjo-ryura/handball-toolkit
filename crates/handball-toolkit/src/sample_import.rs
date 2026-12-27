@@ -545,7 +545,8 @@ pub fn import_commit_batch(
     plan: ImportCommitPlan,
     existing_roster: &[PlayerTeamRef],
 ) -> Result<ImportWriteBatch, Vec<DomainValidationIssue>> {
-    let match_issues = validators::validate_match(&plan.r#match);
+    let mut match_issues = validators::validate_match(&plan.r#match);
+    match_issues.extend(validators::validate_highlight_title(&plan.r#match));
     if !match_issues.is_empty() {
         return Err(match_issues);
     }

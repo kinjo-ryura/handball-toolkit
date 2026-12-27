@@ -14,6 +14,7 @@
 
 use crate::timestamp::Timestamp;
 
+use super::validate_highlight_title;
 use crate::clock::FactAnchor;
 use crate::configuration::{MatchConfiguration, PhaseKind};
 use crate::entities::Match;
@@ -63,18 +64,7 @@ pub fn validate_fact_log(facts: &[MatchFact], match_: &Match) -> Vec<DomainValid
     }
 
     // R11: videoHighlight + title None/空文字
-    if matches!(configuration, MatchConfiguration::VideoHighlight(_)) {
-        let title_empty = match_
-            .title
-            .as_ref()
-            .map(|t| t.trim().is_empty())
-            .unwrap_or(true);
-        if title_empty {
-            issues.push(DomainValidationIssue::Timeline(
-                TimelineValidationError::VideoHighlightMissingTitle,
-            ));
-        }
-    }
+    issues.extend(validate_highlight_title(match_));
 
     // shootout 重複 / 最後
     issues.extend(validate_shootout_position(&phase_start_facts));

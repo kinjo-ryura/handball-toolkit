@@ -483,12 +483,13 @@ pub async fn record_replace_video_source(
     video_source: VideoSource,
 ) -> Result<(), CoreWriteError> {
     let mut match_ = repo.load_match(match_id).await?;
-    let configuration = write::video_source_replacement_plan(&match_.configuration, video_source)?;
-    let issues = validators::validate_configuration(&configuration);
+    match_.configuration =
+        write::video_source_replacement_plan(&match_.configuration, video_source)?;
+    let mut issues = validators::validate_configuration(&match_.configuration);
+    issues.extend(validators::validate_highlight_title(&match_));
     if !issues.is_empty() {
         return Err(CoreWriteError::ValidationFailed { issues });
     }
-    match_.configuration = configuration;
     repo.save_match(match_).await
 }
 
@@ -625,7 +626,10 @@ pub async fn record_save_match(
 /// そのまま返す。`save_match` は upsert なので、確かめずに通すと「別のウィンドウ（Mac）で
 /// 削除した試合を、開いたままの画面で編集する」だけで fact 0 件の試合が作り直される。
 ///
-/// 検証は `record_save_match` と同じく掛けない（ヘッダの規則はフォームと import が持つ）。
+/// 検証するのはハイライトのタイトル（R11）だけ（handball-project#1023）。空のまま保存すると、
+/// その後の fact の append / update / delete がすべて R11 で拒否される。
+/// ほかのヘッダの規則はフォームと import が持つ。
+///
 /// 読んでから保存するまでの間に削除されると窓は残る — context をまたぐ排他は無く、
 /// `append_fact` の試合確認（#330）と同じ best-effort。
 #[uniffi::export]
@@ -634,6 +638,10 @@ pub async fn record_update_match(
     match_: Match,
 ) -> Result<(), CoreWriteError> {
     repo.load_match(match_.id).await?;
+    let issues = validators::validate_highlight_title(&match_);
+    if !issues.is_empty() {
+        return Err(CoreWriteError::ValidationFailed { issues });
+    }
     repo.save_match(match_).await
 }
 
