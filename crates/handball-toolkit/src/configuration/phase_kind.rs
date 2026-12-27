@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 /// - `Shootout`: タイマーが動かない（matchClock 累積秒は phase 開始時点で固定）
 ///
 /// 旧 `MatchPhase` enum (firstHalf / secondHalf / overtime1 / overtime2 / shootout) を置き換え。
-/// 役割名は UI 層が出現順から導出（"phase 1" / "phase 2" / ...）。
+/// 役割名（前半 / 後半 / 延長…）は UI 層が出現順から導出。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[serde(rename_all = "camelCase")]

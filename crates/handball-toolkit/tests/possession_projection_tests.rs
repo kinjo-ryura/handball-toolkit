@@ -1,6 +1,6 @@
 //! ポゼッション区間 projection（handball-project#217 / #220）。Rust 新設のためオラクル（Swift）は無い。
 //!
-//! 語の定義は HandballRecorder の `CONTEXT.md`「ポゼッション (Possession)」。
+//! 語の定義は `facts/possession_fact.rs`。
 //! **区間の終わりは `明示 end → 区間内の同チーム goal → 次のポゼッション開始 / phase end` の順で
 //! 決めて必ずクランプする**、**数える単位は fact の件数ではなくチームが切り替わった回数**、の
 //! 2 つがこの projection の全部で、どちらも「置かないルール」（同一チームの連続を許す /

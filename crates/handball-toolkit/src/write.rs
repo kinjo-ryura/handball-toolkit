@@ -1158,7 +1158,7 @@ pub fn build_stoppage_fact(
 /// `team_id` は `PossessionFact` の型で必須なので `Option` を受けない（`build_play_fact` と
 /// 意図的に非対称 — 交互性からの導出も禁じている。`facts/possession_fact.rs`）。anchor は
 /// 呼び出し側が `capture_play_anchor` で組む（記録オフセット + phase / stoppage 境界クランプは
-/// play fact と同じ規則。「ボールを保持した瞬間」を押し遅れ補正込みで取る）。
+/// play fact と同じ規則。プレーが動き出した瞬間を押し遅れ補正込みで取る）。
 ///
 /// `end_anchor` は任意（handball-project#220）。記録キー（`B`）は始まりだけを打つので None を渡し、
 /// 終わりを入れるのはフォームからの編集と、終わりを出せた供給源の import。`build_stoppage_fact` が

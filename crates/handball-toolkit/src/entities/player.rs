@@ -9,6 +9,9 @@ use crate::ids::{PlayerId, TeamId};
 #[serde(rename_all = "camelCase")]
 pub struct Player {
     pub id: PlayerId,
+    /// 所属チーム。**作った後に変えない**（移籍は新しい選手を作って表す）。試合は選手を ID だけで持ち、
+    /// 対戦した 2 チームの選手から引くので、変えると前のチームの試合で名前が引けなくなり、
+    /// その試合の記録の編集も `UnknownPlayerReference` で拒否される。
     pub team_id: TeamId,
     pub name: String,
     // uniffi(default) は移植元 Swift init のデフォルト引数の保存。

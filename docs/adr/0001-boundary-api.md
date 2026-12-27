@@ -55,9 +55,9 @@ Swift のディレクトリ構成を 1:1 でミラーする。移植レビュー
 | Swift | Rust | 備考 |
 |---|---|---|
 | `MatchConfiguration`（sum type: `.timer(phaseDurationSeconds:)` / `.video(VideoSource)` / `.videoHighlight(VideoSource)`） | `enum MatchConfiguration { Timer { phase_duration_seconds: f64 }, Video(VideoSource), VideoHighlight(VideoSource) }` | illegal state を型で排除する設計をそのまま維持 |
-| helper: `kind` / `captureMethod` / `videoSource` / `phaseDurationSeconds` | 同名メソッド | `contentKind` / `ContentKind` は**移植しない**（grill 確定 2026-07-12）。CONTEXT.md の「避ける」語であり、かつドメイン内部で未使用（利用者はシェル UI のみ）。必要なシェルは case の switch で自前導出する |
+| helper: `kind` / `captureMethod` / `videoSource` / `phaseDurationSeconds` | 同名メソッド | `contentKind` / `ContentKind` は**移植しない**（grill 確定 2026-07-12）。ドメイン内部で未使用（利用者はシェル UI のみ）。必要なシェルは case の switch で自前導出する |
 | `PhaseKind`（`.regular` / `.shootout`） | `enum PhaseKind { Regular, Shootout }` | phase 番号は出現順導出、役割名 enum は持たない |
-| `VideoSource { provider, externalID }` / `VideoProvider`（`.youtube` / `.local`） | 同構造 | `.local` は端末固有 PHAsset 参照。コアは中身を解釈しない |
+| `VideoSource { provider, externalID }` / `VideoProvider`（`.youtube` / `.local`） | 同構造 | `.local` は端末固有の参照。コアは中身を解釈しない |
 
 ### entities
 
@@ -76,9 +76,9 @@ Swift のディレクトリ構成を 1:1 でミラーする。移植レビュー
 | `PlayFact { kind, teamID?, playerID?, relatedPlayerID?, anchor, title?, note? }` | 同構造 | phase フィールドは持たない（PhaseStart range から逆引き）。teamID は全 kind optional（goal / shotMissed は UI が実質必須担保） |
 | `PlayEventKind`（6 種） | `Goal / ShotMissed / FreeNote / YellowCard / TwoMinuteSuspension / RedCard` | serde rename で camelCase |
 | `ControlFact`（`.phaseStart(PhaseStartPayload)` / `.stoppage(StoppagePayload)`） | 同構造 + helper `start_anchor()` / `end_anchor()` | 旧 6 種 flat enum の置換。`phaseEnded` は存在しない（end は PhaseStart の range に統合） |
-| `PhaseStartPayload { kind, startAnchor, endAnchor }` | 同構造 | **endAnchor は non-optional**（生成時に必ず入力を経る不変条件） |
+| `PhaseStartPayload { kind, startAnchor, endAnchor }` | 同構造 | **endAnchor は non-optional**（開始時に規定長で必ず入れる） |
 | `StoppagePayload { kind, startAnchor, endAnchor?, note? }` | 同構造 | timer モードは end nil / video モードは end 必須（validator が担保） |
-| `StoppageKind`（`.timeout` / `.pause`） | `Timeout / Pause` | 2 種で確定、細分化しない（CONTEXT.md） |
+| `StoppageKind`（`.timeout` / `.pause`） | `Timeout / Pause` | 2 種で確定、細分化しない |
 
 ### projection（出力型）
 

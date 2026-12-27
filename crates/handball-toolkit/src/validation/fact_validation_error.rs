@@ -60,7 +60,7 @@ pub enum FactValidationError {
     FreeNoteHasNoContent,
 
     // ── PhaseStart 必須項目 / range ──
-    /// PhaseStart の `end_anchor` 必須（生成時に必ず入力ダイアログを経由する不変条件）。
+    /// PhaseStart の `end_anchor` 必須（開始するときに規定長で必ず入れる）。
     /// 型上は non-optional のため通常起きないが、JSON decode / migration 由来データで発生しうる。
     PhaseStartMissingEndAnchor,
     /// startAnchor と endAnchor の anchor kind が異なる（例: start は videoClock、end は matchClock）。
