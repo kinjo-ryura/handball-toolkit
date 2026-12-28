@@ -19,7 +19,7 @@ use crate::write::{VideoSyncDraftInput, completed_draft_ranges};
 
 /// これより短い差は知らせない。動画位置の入力のずれと、選手を選ぶのにかかった時間のばらつきが
 /// 同じくらいの大きさで混ざるため。
-const MIN_STOPPED_SECONDS: f64 = 10.0;
+pub(crate) const MIN_STOPPED_SECONDS: f64 = 10.0;
 
 /// 実時刻の進みがこれより大きくタイマーから遅れる記録が半分以上なら、試合を見ながらの記録ではない
 /// （後からまとめて入力した・取り込んだ）とみなし、場所の推定に使わない。
@@ -27,10 +27,6 @@ const MAX_TYPING_DELAY_SECONDS: f64 = 30.0;
 
 /// 止まっている間に付けた記録（時計が同じ所のまま）で 1 回の停止が 2 つに割れるのを、つなぎ直す幅。
 const SAME_STOP_MATCH_SECONDS: f64 = 5.0;
-
-/// 候補の長さから引く余裕。合計が動画との差にぴったりだと、端数の誤差だけで、phase の終わりちょうどの
-/// 記録が動画の範囲の外に出る。
-const LENGTH_MARGIN_SECONDS: f64 = 0.001;
 
 /// 目印と目印の間で、動画とタイマーの進みが合わない所。
 #[derive(Debug, Clone, PartialEq)]
@@ -82,6 +78,12 @@ struct LocatedStop {
     after: f64,
     before: f64,
     seconds: f64,
+}
+
+struct LocatedStops {
+    stops: Vec<LocatedStop>,
+    /// 場所の分からない残りが、記録の動画位置をずらしうるか。偽なら、残りは最後の記録より後ろにある。
+    rest_matters: bool,
 }
 
 /// 目印の間ごとに、動画とタイマーの進みが合わない所を返す。
@@ -146,16 +148,13 @@ pub fn stopped_time_gaps(
         let mut landmarks = vec![edge(*start, video_start)];
         let mut records = Vec::new();
         for (match_seconds, inside) in timed.iter().filter(|(t, _)| t >= start && *t <= end) {
-            let is_before_end = *match_seconds < end;
             match &inside.payload {
                 MatchFactPayload::Control(ControlFact::Stoppage(_)) => {
                     let video = stoppage_video.get(&inside.id).copied();
                     // 前半の終わりと後半の始まりは同じ時計なので、動画位置で見分ける。
-                    let is_on_edge = match_seconds == start || !is_before_end;
-                    let belongs_here = match video {
-                        Some((at, _)) if is_on_edge => at >= video_start && at < video_end,
-                        _ => is_before_end,
-                    };
+                    let is_on_edge = match_seconds == start || *match_seconds == end;
+                    let belongs_here = !is_on_edge
+                        || video.is_none_or(|(at, _)| at >= video_start && at < video_end);
                     if belongs_here {
                         landmarks.push(Landmark {
                             fact_id: inside.id,
@@ -166,7 +165,10 @@ pub fn stopped_time_gaps(
                     }
                 }
                 MatchFactPayload::Control(ControlFact::PhaseStart(_)) => {}
-                MatchFactPayload::Play(_) | MatchFactPayload::Possession(_) if is_before_end => {
+                // 終了ちょうどの記録は、止まっていた時間に関わらず前後半の境目に置かれる。
+                MatchFactPayload::Play(_) | MatchFactPayload::Possession(_)
+                    if *match_seconds < end =>
+                {
                     records.push(Record {
                         match_seconds: *match_seconds,
                         recorded_at: inside.recorded_at,
@@ -235,13 +237,14 @@ fn gap_between(
         .iter()
         .filter(|r| r.match_seconds > from.match_seconds && r.match_seconds <= to.match_seconds)
         .collect();
-    let stops = locate_stops(from, to, &records, total);
-    // 中断から phase の終わりまでは停止が全部見えているので、残りは最後の記録より後ろにある。
-    let rest_matters = stops.is_none() || to.recorded_at.is_some() || from.recorded_at.is_none();
+    let LocatedStops {
+        stops,
+        rest_matters,
+    } = locate_stops(from, to, &records, total);
 
     let mut candidates: Vec<StoppedTimeCandidate> = Vec::new();
     let mut stopped_before = 0.0;
-    for stop in stops.iter().flatten() {
+    for stop in &stops {
         let video_at =
             |match_seconds: f64| from_video + (match_seconds - from.match_seconds) + stopped_before;
         let window = (video_at(stop.after), video_at(stop.before) + stop.seconds);
@@ -268,6 +271,10 @@ fn gap_between(
     }
 
     let located = fit_to_unexplained(&mut candidates, &inside, unexplained);
+    for candidate in &mut candidates {
+        // 端数の誤差で目印をまたぐと、入力の検証が重なり・範囲の外と判定する。
+        candidate.video_end_seconds = candidate.video_end_seconds.min(to_video);
+    }
     let rest = unexplained - located;
     let unlocated = if rest_matters && rest >= MIN_STOPPED_SECONDS {
         rest
@@ -310,8 +317,7 @@ fn fit_to_unexplained(
     let located = total(candidates).min(unexplained);
     let scale = located / total(candidates);
     for candidate in candidates {
-        candidate.video_end_seconds =
-            candidate.video_start_seconds + length(candidate) * scale - LENGTH_MARGIN_SECONDS;
+        candidate.video_end_seconds = candidate.video_start_seconds + length(candidate) * scale;
     }
     located
 }
@@ -322,20 +328,22 @@ fn fit_to_unexplained(
 /// 選んでから保存するので、記録ごとに正の遅れが乗る。遅れは必ず正なので、**自分より後ろの最小値**を
 /// 取ると遅れが落ち、止まっていた時間の累計だけが残る。
 ///
-/// 場所が分からなければ `None`。
-fn locate_stops(
-    from: &Landmark,
-    to: &Landmark,
-    records: &[&Record],
-    total: f64,
-) -> Option<Vec<LocatedStop>> {
+/// 場所が分からなければ、停止は空で返す。
+fn locate_stops(from: &Landmark, to: &Landmark, records: &[&Record], total: f64) -> LocatedStops {
+    const UNKNOWN: LocatedStops = LocatedStops {
+        stops: Vec::new(),
+        rest_matters: true,
+    };
     if records.is_empty() {
         // 間に記録が無いので、どこに置いても同じ。
-        return Some(vec![LocatedStop {
-            after: from.match_seconds,
-            before: to.match_seconds,
-            seconds: total,
-        }]);
+        return LocatedStops {
+            stops: vec![LocatedStop {
+                after: from.match_seconds,
+                before: to.match_seconds,
+                seconds: total,
+            }],
+            rest_matters: true,
+        };
     }
 
     let base = records[0].recorded_at;
@@ -367,15 +375,7 @@ fn locate_stops(
         .filter(|(point, stopped)| point.1 - **stopped > MAX_TYPING_DELAY_SECONDS)
         .count();
     if late * 2 >= points.len() {
-        return None;
-    }
-    if to.recorded_at.is_none() {
-        // 最後の記録には後ろに比べる相手が無く、保存までの遅れがそのまま停止に見える。
-        // 止まっていた合計は動画との差を超えないので、そこで頭を打たせる。
-        let ceiling = stopped[0] + total;
-        for value in &mut stopped {
-            *value = value.min(ceiling);
-        }
+        return UNKNOWN;
     }
 
     let mut stops: Vec<LocatedStop> = Vec::new();
@@ -383,7 +383,7 @@ fn locate_stops(
         // 最初の記録より前は実時刻が無い。全体から、見えている停止を引いた残りがここに入る。
         let before_first = total - (stopped[stopped.len() - 1] - stopped[0]);
         if before_first <= -MIN_STOPPED_SECONDS {
-            return None;
+            return UNKNOWN;
         }
         stops.push(LocatedStop {
             after: from.match_seconds,
@@ -398,13 +398,22 @@ fn locate_stops(
             seconds: stopped[i + 1] - stopped[i],
         });
     }
+    // phase の終わりには実時刻が無いので、最後の記録には後ろに比べる相手が無く、保存までの遅れと停止を
+    // 見分けられない。場所は出さず、残りとして聞く。
+    let last_increase = match to.recorded_at {
+        Some(_) => 0.0,
+        None => stops.pop().map_or(0.0, |stop| stop.seconds),
+    };
+    let rest_matters = to.recorded_at.is_some()
+        || from.recorded_at.is_none()
+        || last_increase >= MIN_STOPPED_SECONDS;
     stops.retain(|s| s.seconds >= MIN_STOPPED_SECONDS);
     let mut stops = join_split_stops(stops);
 
     let located: f64 = stops.iter().map(|s| s.seconds).sum();
     let rest = total - located;
     if rest <= -MIN_STOPPED_SECONDS {
-        return None;
+        return UNKNOWN;
     }
     if to.recorded_at.is_some() && rest < MIN_STOPPED_SECONDS && located > 0.0 {
         // 長さは動画位置の差のほうが正確なので、合計をそちらに合わせる。
@@ -412,20 +421,34 @@ fn locate_stops(
             stop.seconds *= total / located;
         }
     }
-    Some(stops)
+    LocatedStops {
+        stops,
+        rest_matters,
+    }
 }
 
 fn join_split_stops(stops: Vec<LocatedStop>) -> Vec<LocatedStop> {
+    let is_still = |s: &LocatedStop| s.before - s.after <= SAME_STOP_MATCH_SECONDS;
     let mut joined: Vec<LocatedStop> = Vec::new();
+    let mut last_is_joined = false;
     for stop in stops {
+        // 隣の区間どうしでも、離れた 2 回の停止のことがある。1 回の停止と見るのは、時計が動いていない区間が
+        // 混ざるときと、前の区間の長さが「止めてから記録を保存するまで」に収まるときだけ。
+        let is_same_stop = joined.last().is_some_and(|prev| {
+            stop.after - prev.before <= SAME_STOP_MATCH_SECONDS
+                && (is_still(prev)
+                    || is_still(&stop)
+                    || (!last_is_joined && prev.seconds <= MAX_TYPING_DELAY_SECONDS))
+        });
         match joined.last_mut() {
-            Some(prev) if stop.after - prev.before <= SAME_STOP_MATCH_SECONDS => {
+            Some(prev) if is_same_stop => {
                 prev.after = stop.after;
                 prev.before = stop.before;
                 prev.seconds += stop.seconds;
             }
             _ => joined.push(stop),
         }
+        last_is_joined = is_same_stop;
     }
     joined
 }

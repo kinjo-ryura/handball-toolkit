@@ -18,7 +18,7 @@ use uuid::Uuid;
 
 use crate::configuration::{MatchConfiguration, MatchConfigurationKind, VideoSource};
 use crate::entities::{Match, Player, Team};
-use crate::facts::MatchFact;
+use crate::facts::{ControlFact, MatchFact, MatchFactPayload};
 use crate::ids::{FactId, MatchId, PlayerId, TeamId};
 use crate::sample_dto::SampleMatchDtoV2;
 use crate::sample_import::{self, ImportCommitOutcome, ImportDecisions, ImportWriteBatch};
@@ -451,11 +451,16 @@ pub async fn commit_video_migration(
 
     match_.configuration = MatchConfiguration::Video(video_source);
 
-    // 前回の commit が足した中断の古い位置は外しておく。やり直しで位置を変えたとき、ほかの中断と
-    // 重なって見えてしまう。
+    // 中断は全部入れ直すので、古い位置は外しておく。途中で止まった移行を、位置を直してやり直すとき、
+    // 残っている古い位置と新しい位置がぶつかって見えてしまう。
     let mut working: Vec<MatchFact> = facts
         .into_iter()
-        .filter(|f| !added_pauses.iter().any(|p| p.stamp.id == f.id))
+        .filter(|f| {
+            !matches!(
+                f.payload,
+                MatchFactPayload::Control(ControlFact::Stoppage(_))
+            )
+        })
         .collect();
     for fact in &planned {
         let issues = if working.iter().any(|f| f.id == fact.id) {

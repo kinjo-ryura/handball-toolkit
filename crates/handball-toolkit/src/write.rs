@@ -18,6 +18,7 @@ use crate::facts::{
 use crate::ids::{FactId, PlayerId, TeamId};
 use crate::projection::SegmentResolver;
 use crate::projection::segment_resolver::running_seconds_in_phase;
+use crate::stopped_time::MIN_STOPPED_SECONDS;
 use crate::validators::{self, RosterContext};
 
 /// home / away 所属選手 1 件の (player, team) 参照。
@@ -701,7 +702,7 @@ pub fn video_migration_plan(
             updated_plays.push(fact);
             continue;
         };
-        let video = resolver.resolve_video_clock(match_clock).ok_or(
+        let video = migrated_video_clock(&updated_control, &resolver, match_clock).ok_or(
             VideoMigrationPlanError::CannotResolveVideoClock {
                 fact_id,
                 match_clock_seconds: match_clock.elapsed_seconds,
@@ -713,6 +714,62 @@ pub fn video_migration_plan(
 
     updated_control.extend(updated_plays);
     Ok(updated_control)
+}
+
+/// 移行で付ける記録の動画位置。置き場が無ければ `None`。
+///
+/// 前半の終わりと後半の始まりは同じ時計で、時計の区間は終わりを含まない。境目ちょうどの記録を resolver に
+/// 任せると、動画の長さしだいで前半に置かれたり、置き場が無くなったりする。境目に始まる前後半があれば
+/// その始まり、無ければ終わりに置く。
+fn migrated_video_clock(
+    control: &[MatchFact],
+    resolver: &SegmentResolver,
+    match_clock: MatchClock,
+) -> Option<VideoClock> {
+    let seconds = match_clock.elapsed_seconds;
+    let phase_where = |matches: fn(f64, f64, f64) -> bool| {
+        control.iter().find_map(|fact| match &fact.payload {
+            MatchFactPayload::Control(ControlFact::PhaseStart(phase)) => {
+                let start = phase.start_anchor.match_elapsed_seconds()?;
+                let end = phase.end_anchor.match_elapsed_seconds()?;
+                matches(seconds, start, end).then_some(phase)
+            }
+            _ => None,
+        })
+    };
+    if let Some(phase) = phase_where(|at, start, _| at == start) {
+        return phase.start_anchor.video_clock();
+    }
+    if let Some(phase) = phase_where(|at, _, end| at == end) {
+        return video_before_phase_end(control, phase);
+    }
+    resolver.resolve_video_clock(match_clock).or_else(|| {
+        // 中断が数秒長く入力されると、終了間際の記録の置き場が無くなる。移行の画面が知らせない長さの
+        // ずれなので、ここで断ると、どの入力を直せばよいか分からない。
+        resolver.resolve_video_clock(MatchClock {
+            elapsed_seconds: seconds - MIN_STOPPED_SECONDS,
+        })?;
+        let phase = phase_where(|at, start, end| start < at && at < end)?;
+        video_before_phase_end(control, phase)
+    })
+}
+
+fn video_before_phase_end(control: &[MatchFact], phase: &PhaseStartPayload) -> Option<VideoClock> {
+    // 終わりちょうどに置くと、動画から試合時計を引けない。
+    const BEFORE_END_SECONDS: f64 = 0.001;
+    let before_end = phase.end_anchor.video_elapsed_seconds()? - BEFORE_END_SECONDS;
+    // 終わりまで続く中断の中には記録を置けない。
+    let stopped_from = control.iter().find_map(|fact| match &fact.payload {
+        MatchFactPayload::Control(ControlFact::Stoppage(stoppage)) => {
+            let start = stoppage.start_anchor.video_elapsed_seconds()?;
+            let end = stoppage.end_anchor.as_ref()?.video_elapsed_seconds()?;
+            (start < before_end && before_end < end).then_some(start)
+        }
+        _ => None,
+    });
+    Some(VideoClock {
+        elapsed_seconds: stopped_from.unwrap_or(before_end),
+    })
 }
 
 // ── 動画ソースの差し替え計画（handball-project#267）──
