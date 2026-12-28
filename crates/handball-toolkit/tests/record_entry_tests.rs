@@ -2,7 +2,7 @@
 //!
 //! 移植元は `RecordingScreenStore` に残っていた小さなドメイン計算と、それを固定していた
 //! `RecordingScreenStoreEditTests` / `RecordingScreenStoreTests`。挙動は「改善」せず
-//! Swift 実装と一致させる（PORTING.md 作業規律 / ADR 0005 決定 7）。
+//! Swift 実装と一致させる（ADR 0005 決定 7）。
 //!
 //! `tickTimer` の delta 加算はシェル（UI 状態遷移・2Hz 経路）に残したため、
 //! `RecordingScreenStoreTickTests` は Swift 側に据え置く。

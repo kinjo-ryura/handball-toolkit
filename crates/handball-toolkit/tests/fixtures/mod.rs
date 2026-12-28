@@ -1,4 +1,4 @@
-//! テストフィクスチャ集約（PORTING.md「テスト移植のメモ」）。
+//! テストフィクスチャ集約。
 //! 移植元: 各 Swift テスト suite の private helper 群。
 //!
 //! Swift 版は `recordedAt: .init(timeIntervalSince1970: 0)`、fact ID は `FactID()`（ランダム）。
