@@ -30,6 +30,7 @@ pub mod persistence_order;
 pub mod projection;
 pub mod sample_dto;
 pub mod sample_import;
+pub mod stopped_time;
 pub mod sync;
 pub mod timestamp;
 pub mod validation;

@@ -71,7 +71,7 @@ Swift のディレクトリ構成を 1:1 でミラーする。移植レビュー
 
 | Swift | Rust | 備考 |
 |---|---|---|
-| `MatchFact { id, recordedAt: Date, payload }` | `MatchFact { id: FactId, recorded_at: Timestamp, payload: MatchFactPayload }` | id / timestamp はここに一元化。`recorded_at` は**整列 tie-break 専用**（位置づけは anchor） |
+| `MatchFact { id, recordedAt: Date, payload }` | `MatchFact { id: FactId, recorded_at: Timestamp, payload: MatchFactPayload }` | id / timestamp はここに一元化。`recorded_at` は記録を保存した実時刻で、**位置づけには使わない**（位置づけは anchor）。使うのは整列の tie-break と、移行でタイマーを止めていた場所を推定するとき（`stopped_time` — ADR 0005 決定 7）だけ |
 | `MatchFactPayload`（`.play` / `.control`） | `enum MatchFactPayload { Play(PlayFact), Control(ControlFact) }` | helper `anchor()`（Play は唯一の anchor、Control は startAnchor） |
 | `PlayFact { kind, teamID?, playerID?, relatedPlayerID?, anchor, title?, note? }` | 同構造 | phase フィールドは持たない（PhaseStart range から逆引き）。teamID は全 kind optional（goal / shotMissed は UI が実質必須担保） |
 | `PlayEventKind`（6 種） | `Goal / ShotMissed / FreeNote / YellowCard / TwoMinuteSuspension / RedCard` | serde rename で camelCase |

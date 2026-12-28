@@ -236,6 +236,14 @@ pub enum CoreWriteError {
 - **保存は逐次・非 atomic のまま。** 保存の途中で repository が失敗した（DB エラー / アプリ終了）ときは半移行が残る。1 トランザクションにするにはシェルに保存口（`ImportWriteRepository` と同型）を足す必要があり、別の判断とする。シェルの半移行の検出と再開は、この経路と配布済みのビルドで作られた試合のために残す
 - trait とエラーコードは変えないので、各シェルの repository 実装と `docs/ERROR_CODES.md` は追随不要。ただし失敗時に保存するものが変わる FFI の挙動変更なので、版を積む対象
 
+**migrate commit は、タイマーを止めていた時間を中断として足せる（2026-12-28 追記 — handball-project#1024）**: `commit_video_migration` が `added_pauses`（`NewFactStamp` と動画の区間）を受け、control の後・play の前に `append_fact` する。タイマーの停止ボタンは記録を残さないので、知らずに移行すると後ろの記録の動画位置が止めていたぶん手前にずれる。足す候補は純粋関数 `stopped_time::stopped_time_gaps` が出し（長さは動画とタイマーの差、場所は `recorded_at` の進みから推定）、入れるかはシェルがユーザーに聞く。
+
+- **`SegmentResolver` に Stoppage の `Both` の試合時計を読ませる案は採らない。** 移行済みの試合の時計が変わり、時計が跳んだ区間の意味も決まっていない。中断を足せば、今の resolver のまま動画位置も試合時計も合う
+- **足す中断は `VideoClock` だけを持つ**（動画モードで記録した中断と同じ形）。試合時計は動画位置から導けるので二重に持たない。保存の途中で止まった移行を再開しても、この形の中断は動画位置だけのまま残る
+- **append か update かは、読み込んだログにその id があるかで決める。** 保存の途中で失敗した commit をやり直すと、足した中断は既に保存されている
+- **先に動画位置へ変わった記録がある試合（途中で止まった移行の再開）には候補を出さない。** その記録は中断を足しても動かず、試合時計だけがずれる
+- `commit_video_migration` の引数が増える FFI の変更なので、版を積む対象
+
 ### 8. wasm / CLI / Kotlin への影響
 
 - foreign trait・async 入口・`async-trait` 依存はすべて feature `uniffi` 配下 — wasm / CLI ビルドは不変

@@ -28,6 +28,7 @@ use crate::sample_dto::{
     SampleMatchDecodeErrorV2, SampleMatchDtoV2, SampleTeamDtoV2,
 };
 use crate::sample_import::{self, ExistingSnapshot, ImportDecisions, TeamOption};
+use crate::stopped_time::{self, StoppedTimeGap};
 use crate::validation::DomainValidationIssue;
 use crate::validators;
 use crate::validators::RosterContext;
@@ -232,7 +233,7 @@ pub fn video_migration_source_state(
 }
 
 /// `write::validate_video_migration_draft`（移行ウィザードの draft 事前検証）。
-/// 文言と wizard step への写像はシェル所有。
+/// 文言と wizard step への写像はシェル所有。これから足す中断も `stoppage_syncs` に入れて渡す。
 #[uniffi::export]
 pub fn validate_video_migration_draft(
     video_source: Option<VideoSource>,
@@ -240,6 +241,19 @@ pub fn validate_video_migration_draft(
     stoppage_syncs: Vec<VideoSyncDraftInput>,
 ) -> Vec<VideoMigrationDraftIssue> {
     write::validate_video_migration_draft(video_source.as_ref(), &phase_syncs, &stoppage_syncs)
+}
+
+/// `stopped_time::stopped_time_gaps`（タイマーを止めていた時間の候補 — handball-project#1024）。
+///
+/// これから足す中断も `stoppage_syncs` に入れて渡す。
+/// **動画位置の入力が決まったときだけ呼ぶ**（fact 列が FFI を渡る）。
+#[uniffi::export]
+pub fn stopped_time_gaps(
+    facts: Vec<MatchFact>,
+    phase_syncs: Vec<VideoSyncDraftInput>,
+    stoppage_syncs: Vec<VideoSyncDraftInput>,
+) -> Vec<StoppedTimeGap> {
+    stopped_time::stopped_time_gaps(&facts, &phase_syncs, &stoppage_syncs)
 }
 
 // ── 記録入口（記録操作 in → fact / anchor out — handball-project#69）──
