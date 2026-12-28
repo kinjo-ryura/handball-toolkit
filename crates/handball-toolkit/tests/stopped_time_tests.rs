@@ -394,6 +394,28 @@ fn 前半の終わりちょうどの記録で_ハーフタイムを停止と取�
     assert_eq!(gaps[0].candidates[0].after_match_seconds, 2100.0);
 }
 
+#[test]
+fn 前半の終わりちょうどのタイムアウトを_後半のものとして数えない() {
+    const SECOND: u128 = 3;
+    let facts = vec![
+        phase(1800.0, 0.0),
+        note(10, 900.0, 902.0),
+        timeout(TIMEOUT, 1800.0, 1800.0),
+        MatchFact {
+            recorded_at: at(2400.0),
+            ..timer_phase(id(SECOND), 1800.0, 3600.0)
+        },
+        note(11, 2100.0, 2702.0),
+        note(12, 3000.0, 3602.0),
+    ];
+    let gaps = stopped_time_gaps(
+        &facts,
+        &[draft(PHASE, 0.0, 1860.0), draft(SECOND, 2400.0, 4200.0)],
+        &[draft(TIMEOUT, 1798.0, 1858.0)],
+    );
+    assert_eq!(gaps, vec![]);
+}
+
 // ── 模擬の試合 ──
 
 /// 決まった列を返す乱数（同じ試合を毎回作るため）。

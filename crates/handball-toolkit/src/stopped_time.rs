@@ -145,21 +145,34 @@ pub fn stopped_time_gaps(
         };
         let mut landmarks = vec![edge(*start, video_start)];
         let mut records = Vec::new();
-        for (match_seconds, inside) in timed.iter().filter(|(t, _)| t >= start && *t < end) {
+        for (match_seconds, inside) in timed.iter().filter(|(t, _)| t >= start && *t <= end) {
+            let is_before_end = *match_seconds < end;
             match &inside.payload {
-                MatchFactPayload::Control(ControlFact::Stoppage(_)) => landmarks.push(Landmark {
-                    fact_id: inside.id,
-                    match_seconds: *match_seconds,
-                    video: stoppage_video.get(&inside.id).copied(),
-                    recorded_at: Some(inside.recorded_at),
-                }),
+                MatchFactPayload::Control(ControlFact::Stoppage(_)) => {
+                    let video = stoppage_video.get(&inside.id).copied();
+                    // 前半の終わりと後半の始まりは同じ時計なので、動画位置で見分ける。
+                    let is_on_edge = match_seconds == start || !is_before_end;
+                    let belongs_here = match video {
+                        Some((at, _)) if is_on_edge => at >= video_start && at < video_end,
+                        _ => is_before_end,
+                    };
+                    if belongs_here {
+                        landmarks.push(Landmark {
+                            fact_id: inside.id,
+                            match_seconds: *match_seconds,
+                            video,
+                            recorded_at: Some(inside.recorded_at),
+                        });
+                    }
+                }
                 MatchFactPayload::Control(ControlFact::PhaseStart(_)) => {}
-                MatchFactPayload::Play(_) | MatchFactPayload::Possession(_) => {
+                MatchFactPayload::Play(_) | MatchFactPayload::Possession(_) if is_before_end => {
                     records.push(Record {
                         match_seconds: *match_seconds,
                         recorded_at: inside.recorded_at,
                     });
                 }
+                MatchFactPayload::Play(_) | MatchFactPayload::Possession(_) => {}
             }
         }
         landmarks.push(edge(end, video_end));
