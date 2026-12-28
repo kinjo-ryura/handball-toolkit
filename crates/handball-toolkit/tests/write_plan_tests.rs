@@ -376,6 +376,103 @@ fn 移行計画は_動画だけの中断に試合時計を足さず位置だけ�
     }
 }
 
+fn 移行後の動画位置(
+    facts: &[MatchFact],
+    phases: &[VideoSyncInput],
+    stoppages: &[VideoSyncInput],
+) -> f64 {
+    video_migration_plan(facts, phases, stoppages, &[])
+        .expect("計画成立")
+        .last()
+        .and_then(|fact| fact.single_anchor())
+        .and_then(|anchor| anchor.video_elapsed_seconds())
+        .expect("動画位置が付く")
+}
+
+/// 前半の終わりと後半の始まりは同じ時計なので、動画の長さしだいで行き先が変わらないことを見る
+/// （handball-project#1024）。
+#[test]
+fn 移行計画は_前後半の境目ちょうどの記録を後半の始まりに置く() {
+    let first = phase_start(0.0, 1800.0);
+    let second = phase_start(1800.0, 3600.0);
+    for first_end in [1800.0, 1810.0, 1870.0] {
+        let video = 移行後の動画位置(
+            &[first.clone(), second.clone(), goal_at(1800.0)],
+            &[sync(&first, 10.0, first_end), sync(&second, 2500.0, 4300.0)],
+            &[],
+        );
+        assert_eq!(video, 2500.0, "{first_end}");
+    }
+}
+
+/// 7m コンテストの記録は、直前の後半の終わりと同じ時計を持つ（handball-project#1024）。
+#[test]
+fn 移行計画は_7m_コンテストの記録を後半の終わりに置かない() {
+    let half = phase_start(0.0, 1800.0);
+    let mut shootout = phase_start(1800.0, 1800.0);
+    if let MatchFactPayload::Control(ControlFact::PhaseStart(payload)) = &mut shootout.payload {
+        payload.kind = PhaseKind::Shootout;
+    }
+    let video = 移行後の動画位置(
+        &[half.clone(), shootout.clone(), goal_at(1800.0)],
+        &[sync(&half, 10.0, 1870.0), sync(&shootout, 2000.0, 2300.0)],
+        &[],
+    );
+    assert_eq!(video, 2000.0);
+}
+
+/// 中断の中に置くと、記録の検証に落ちて移行全体が断られる（handball-project#1024）。
+#[test]
+fn 移行計画は_終わりまで続く中断があれば終了ちょうどの記録をその始まりに置く() {
+    let half = phase_start(0.0, 1800.0);
+    let timeout = fixtures::video_stoppage(
+        FactId(Uuid::new_v4()),
+        StoppageKind::Timeout,
+        1800.0,
+        1860.0,
+    );
+    let video = 移行後の動画位置(
+        &[half.clone(), timeout.clone(), goal_at(1800.0)],
+        &[sync(&half, 0.0, 1860.0)],
+        &[sync(&timeout, 1800.0, 1860.0)],
+    );
+    assert_eq!(video, 1800.0);
+}
+
+/// 中断が数秒長いだけなら終了間際の記録を終わりに寄せ、大きく違えば断る（handball-project#1024）。
+#[test]
+fn 移行計画は_中断が少し長くても終了間際の記録を断らない() {
+    let half = phase_start(0.0, 1800.0);
+    let goal = goal_at(1797.0);
+    let plan = |pause_seconds: f64| {
+        let pause = fixtures::video_stoppage(
+            FactId(Uuid::new_v4()),
+            StoppageKind::Pause,
+            600.0,
+            600.0 + pause_seconds,
+        );
+        video_migration_plan(
+            &[half.clone(), pause.clone(), goal.clone()],
+            &[sync(&half, 0.0, 1860.0)],
+            &[sync(&pause, 600.0, 600.0 + pause_seconds)],
+            &[],
+        )
+    };
+    let placed = plan(65.0).expect("計画成立");
+    let video = placed[2]
+        .single_anchor()
+        .and_then(|anchor| anchor.video_elapsed_seconds())
+        .expect("動画位置が付く");
+    assert!((video - 1860.0).abs() < 0.01, "{video}");
+    assert_eq!(
+        plan(300.0),
+        Err(VideoMigrationPlanError::CannotResolveVideoClock {
+            fact_id: goal.id,
+            match_clock_seconds: 1797.0,
+        })
+    );
+}
+
 #[test]
 fn 移行計画は_sync_欠落を拒否する() {
     let phase = phase_start(0.0, 1800.0);
