@@ -552,6 +552,17 @@ pub struct VideoSyncInput {
     pub video_end_seconds: f64,
 }
 
+/// 移行のときに足す中断 1 件（タイマーを止めていた時間 — handball-project#1024）。
+///
+/// 試合時計は持たない。動画モードで記録した中断と同じ形で、時計は動画位置から導く。
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct AddedPauseInput {
+    pub stamp: NewFactStamp,
+    pub video_start_seconds: f64,
+    pub video_end_seconds: f64,
+}
+
 /// video 移行 commit の計画が成立しない理由（発火層が `CoreWriteError` へ写像する）。
 /// wizard 側の事前 validation が通っていれば実行時には到達しない安全網。
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -568,20 +579,24 @@ pub enum VideoMigrationPlanError {
     },
 }
 
-/// 更新後の facts（control 全部 → play 全部の順）を構築する。
+/// 更新後の facts（control 全部 → 足した中断 → play 全部の順）を構築する。
 ///
 /// - PhaseStart: anchor を `.both(matchClock: 既存, videoClock: ユーザー入力)` に書き換え
 /// - Stoppage: 同上 + endAnchor を追加（Stoppage 中に matchClock は進まないため
-///   end の matchClock は start と同値）
+///   end の matchClock は start と同値）。試合時計を持たない中断は `.videoClock` のまま位置だけを
+///   書き換える
+/// - 足した中断: `.videoClock` だけの Stoppage を組む。play の動画位置はこれも停止として数える。
+///   同じ id が既に保存されていれば（保存の途中で失敗した commit のやり直し）、それを置き換える
 /// - Play: 更新済み control から組んだ `SegmentResolver` で videoClock を導出し
 ///   `.videoClock` 単独に書き換え（既に videoClock / both なら触らない — 安全側）
 ///
-/// 返り順（control → play）が commit の発火順。play 変換時点で全 phase が
+/// 返り順が commit の発火順。play 変換時点で全 phase が
 /// video range 化済み = R7（play が phase range 内)も満たす順序設計。
 pub fn video_migration_plan(
     facts: &[MatchFact],
     phase_syncs: &[VideoSyncInput],
     stoppage_syncs: &[VideoSyncInput],
+    added_pauses: &[AddedPauseInput],
 ) -> Result<Vec<MatchFact>, VideoMigrationPlanError> {
     let phase_by_id: BTreeMap<FactId, &VideoSyncInput> =
         phase_syncs.iter().map(|s| (s.fact_id, s)).collect();
@@ -591,7 +606,8 @@ pub fn video_migration_plan(
     let mut updated_control: Vec<MatchFact> = Vec::new();
     let mut plays_to_convert: Vec<MatchFact> = Vec::new();
 
-    for fact in facts {
+    let is_added = |fact: &MatchFact| added_pauses.iter().any(|p| p.stamp.id == fact.id);
+    for fact in facts.iter().filter(|fact| !is_added(fact)) {
         match &fact.payload {
             MatchFactPayload::Control(ControlFact::PhaseStart(payload)) => {
                 let sync = phase_by_id
@@ -632,28 +648,20 @@ pub fn video_migration_plan(
                 let sync = stoppage_by_id
                     .get(&fact.id)
                     .ok_or(VideoMigrationPlanError::MissingStoppageSync { fact_id: fact.id })?;
-                let match_start = payload
-                    .start_anchor
-                    .match_clock()
-                    .map(|c| c.elapsed_seconds)
-                    .unwrap_or(0.0);
-                let mut new_payload = payload.clone();
-                new_payload.start_anchor = FactAnchor::Both {
-                    match_clock: MatchClock {
-                        elapsed_seconds: match_start,
-                    },
-                    video_clock: VideoClock {
-                        elapsed_seconds: sync.video_start_seconds,
-                    },
+                let match_clock = payload.start_anchor.match_clock();
+                let anchor_at = |elapsed_seconds: f64| {
+                    let video_clock = VideoClock { elapsed_seconds };
+                    match match_clock {
+                        Some(match_clock) => FactAnchor::Both {
+                            match_clock,
+                            video_clock,
+                        },
+                        None => FactAnchor::VideoClock(video_clock),
+                    }
                 };
-                new_payload.end_anchor = Some(FactAnchor::Both {
-                    match_clock: MatchClock {
-                        elapsed_seconds: match_start,
-                    },
-                    video_clock: VideoClock {
-                        elapsed_seconds: sync.video_end_seconds,
-                    },
-                });
+                let mut new_payload = payload.clone();
+                new_payload.start_anchor = anchor_at(sync.video_start_seconds);
+                new_payload.end_anchor = Some(anchor_at(sync.video_end_seconds));
                 let mut new_fact = fact.clone();
                 new_fact.payload = MatchFactPayload::Control(ControlFact::Stoppage(new_payload));
                 updated_control.push(new_fact);
@@ -664,6 +672,21 @@ pub fn video_migration_plan(
             }
         }
     }
+
+    updated_control.extend(added_pauses.iter().map(|pause| {
+        let video = |seconds: f64| {
+            FactAnchor::VideoClock(VideoClock {
+                elapsed_seconds: seconds,
+            })
+        };
+        build_stoppage_fact(
+            pause.stamp,
+            StoppageKind::Pause,
+            video(pause.video_start_seconds),
+            Some(video(pause.video_end_seconds)),
+            None,
+        )
+    }));
 
     // 更新済み control 全部から SegmentResolver を構築し、単一 anchor fact の anchor を変換。
     let resolver = SegmentResolver::build(&updated_control);
@@ -849,7 +872,8 @@ pub fn video_migration_source_state(
 /// 検証ルール:
 /// 1. video source が確定していること（有無のみ。URL 解析はシェル）
 /// 2. PhaseSync: videoStart / videoEnd 入力済み・end > start・2 phase の範囲が overlap しない
-/// 3. StoppageSync: 同上 + 範囲がいずれかの phase 範囲内に収まること
+/// 3. StoppageSync: 同上 + 範囲がいずれかの phase 範囲内に収まること。これから足す中断
+///    （`AddedPauseInput`）も `stoppage_syncs` に入れて渡す（`fact_id` は足すときの id）
 ///
 /// **移行元が妥当か（`SourceConfigurationNotTimer`）はここでは見ない** —
 /// 判定に fact 列が要るので `video_migration_source_state` が持つ（handball-project#351）。
@@ -874,7 +898,7 @@ pub fn validate_video_migration_draft(
 }
 
 /// 入力完了（start / end 両方あり・end > start）の sync だけを (fact_id, start, end) に絞る。
-fn completed_draft_ranges(syncs: &[VideoSyncDraftInput]) -> Vec<(FactId, f64, f64)> {
+pub(crate) fn completed_draft_ranges(syncs: &[VideoSyncDraftInput]) -> Vec<(FactId, f64, f64)> {
     syncs
         .iter()
         .filter_map(|s| match (s.video_start_seconds, s.video_end_seconds) {

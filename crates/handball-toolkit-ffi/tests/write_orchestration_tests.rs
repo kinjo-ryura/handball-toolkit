@@ -31,7 +31,7 @@ use handball_toolkit::validation::{
     ConfigurationValidationError, DomainValidationIssue, FactValidationError,
     TimelineValidationError,
 };
-use handball_toolkit::write::{NewFactStamp, PlayerTeamRef, VideoSyncInput};
+use handball_toolkit::write::{AddedPauseInput, NewFactStamp, PlayerTeamRef, VideoSyncInput};
 use handball_toolkit_ffi::ffi_write::{
     CoreWriteError, ImportWriteRepository, MatchWriteRepository, TeamWriteRepository,
     commit_sample_match_import, commit_video_migration, count_phase_completion_facts,
@@ -498,6 +498,7 @@ fn video_移行_commit_は_config_を_save_して_facts_を計画順に更新す
             video_end_seconds: 1810.0,
         }],
         vec![],
+        vec![],
     ));
     assert_eq!(result, Ok(()));
 
@@ -546,6 +547,7 @@ fn video_移行_commit_は_sync_欠落なら何も発火しない() {
         poc_video_source(),
         vec![],
         vec![],
+        vec![],
     ));
     assert!(matches!(
         result,
@@ -562,6 +564,101 @@ fn video_移行_commit_は_sync_欠落なら何も発火しない() {
         repo.fact_log()[1].anchor(),
         FactAnchor::MatchClock(_)
     ));
+}
+
+/// 移行で足した中断は新しい記録として保存され、後ろの得点の動画位置に数えられる（handball-project#1024）。
+#[test]
+fn video_移行_commit_は足した中断を_append_し後ろの得点をその分ずらす() {
+    let repo = Arc::new(FakeRepo::new(vec![
+        phase_start(),
+        goal(GOAL_ID, 60.0, Some(PlayerId(Uuid::from_u128(SCORER_ID)))),
+    ]));
+    let pause_id = FactId(Uuid::from_u128(30));
+    let commit = || {
+        run(commit_video_migration(
+            repo.clone(),
+            match_id(),
+            poc_video_source(),
+            vec![VideoSyncInput {
+                fact_id: FactId(Uuid::from_u128(PHASE_START_ID)),
+                video_start_seconds: 10.0,
+                video_end_seconds: 1855.0,
+            }],
+            vec![],
+            vec![AddedPauseInput {
+                stamp: NewFactStamp {
+                    id: pause_id,
+                    recorded_at: handball_toolkit::timestamp::Timestamp::new(30, 0)
+                        .expect("固定秒は有効"),
+                },
+                video_start_seconds: 40.0,
+                video_end_seconds: 85.0,
+            }],
+        ))
+    };
+    assert_eq!(commit(), Ok(()));
+    // 保存の途中で失敗した commit は同じ入力でやり直される。中断が 2 件にならず、弾かれもしない。
+    assert_eq!(commit(), Ok(()));
+
+    let log = repo.fact_log();
+    let anchor_of = |id: FactId| {
+        log.iter()
+            .find(|f| f.id == id)
+            .map(|f| f.anchor())
+            .expect("記録は存在する")
+    };
+    let video = |elapsed_seconds| FactAnchor::VideoClock(VideoClock { elapsed_seconds });
+    assert_eq!(log.len(), 3, "足した中断が 1 件だけ増える");
+    assert_eq!(anchor_of(pause_id), video(40.0));
+    // 10 + 60 に、足した中断の 45 秒を加える。
+    assert_eq!(anchor_of(FactId(Uuid::from_u128(GOAL_ID))), video(115.0));
+}
+
+/// やり直しで位置を変えても、前回足した中断の古い位置とは比べない（handball-project#1024）。
+#[test]
+fn video_移行_commit_のやり直しは位置を入れ替えた中断を受け付ける() {
+    let timeout_id = FactId(Uuid::from_u128(31));
+    let timeout = MatchFact {
+        id: timeout_id,
+        recorded_at: handball_toolkit::timestamp::Timestamp::new(20, 0).expect("固定秒は有効"),
+        payload: MatchFactPayload::Control(ControlFact::Stoppage(StoppagePayload {
+            kind: StoppageKind::Timeout,
+            start_anchor: FactAnchor::MatchClock(MatchClock {
+                elapsed_seconds: 300.0,
+            }),
+            end_anchor: None,
+            note: None,
+        })),
+    };
+    let repo = Arc::new(FakeRepo::new(vec![phase_start(), timeout]));
+    let commit = |timeout_start: f64, pause_start: f64| {
+        run(commit_video_migration(
+            repo.clone(),
+            match_id(),
+            poc_video_source(),
+            vec![VideoSyncInput {
+                fact_id: FactId(Uuid::from_u128(PHASE_START_ID)),
+                video_start_seconds: 0.0,
+                video_end_seconds: 1920.0,
+            }],
+            vec![VideoSyncInput {
+                fact_id: timeout_id,
+                video_start_seconds: timeout_start,
+                video_end_seconds: timeout_start + 60.0,
+            }],
+            vec![AddedPauseInput {
+                stamp: NewFactStamp {
+                    id: FactId(Uuid::from_u128(30)),
+                    recorded_at: handball_toolkit::timestamp::Timestamp::new(30, 0)
+                        .expect("固定秒は有効"),
+                },
+                video_start_seconds: pause_start,
+                video_end_seconds: pause_start + 60.0,
+            }],
+        ))
+    };
+    assert_eq!(commit(400.0, 600.0), Ok(()));
+    assert_eq!(commit(640.0, 500.0), Ok(()));
 }
 
 /// 検証に落ちたら 1 件も保存しない — 半移行を作らない（handball-project#388）。
@@ -589,6 +686,7 @@ fn video_移行_commit_は途中の記録が検証に落ちると_config_も_fac
             video_start_seconds: 10.0,
             video_end_seconds: 1810.0,
         }],
+        vec![],
         vec![],
     ));
 

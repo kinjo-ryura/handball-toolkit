@@ -19,7 +19,8 @@ pub enum MatchFactPayload {
 }
 
 /// 永続化対象の「事実」1 件。id / timestamp はここに一元化。
-/// `recorded_at` は整列 tie-break 専用（位置づけは anchor — ADR 0001）。
+/// `recorded_at` は記録を保存した実時刻。位置づけには使わない（anchor が持つ — ADR 0001）が、
+/// 移行でタイマーを止めていた場所を推定するので、後から振り直さない。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(rename_all = "camelCase")]

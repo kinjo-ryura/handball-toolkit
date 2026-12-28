@@ -11,6 +11,7 @@
 //! - ID / 時刻は生成しない（条件 2）— コアが新規 fact を組む経路（第 2 段 phase 自動補完）は
 //!   シェルが事前生成したスタンプバッチを渡す
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use uuid::Uuid;
@@ -25,7 +26,7 @@ use crate::sync::{self, SyncSnapshot, VideoRelink};
 use crate::validation::DomainValidationIssue;
 use crate::validators::{self, RosterContext};
 use crate::write::{
-    self, NewFactStamp, PhaseDurationChangeError, PhaseEndError, PlayerTeamRef,
+    self, AddedPauseInput, NewFactStamp, PhaseDurationChangeError, PhaseEndError, PlayerTeamRef,
     VideoMigrationPlanError, VideoSourceReplacementError, VideoSyncInput,
 };
 
@@ -412,10 +413,12 @@ fn apply_fact_updates(existing: &[MatchFact], updates: &[MatchFact]) -> Vec<Matc
 /// 移植元: `MigrateToVideoStore.commit` の保存順序設計）。
 ///
 /// 順序設計をコアが所有する:
-/// 1. 更新後 facts を計画（純粋関数 `video_migration_plan` — control → play の順）
+/// 1. 更新後 facts を計画（純粋関数 `video_migration_plan` — control → 足した中断 → play の順）
 /// 2. 計画した facts を、メモリ上の `.video` の試合と working ログに対して計画順に 1 件ずつ
-///    `validate_update` する（検証の意味論は逐次 update と同じ）
-/// 3. **全件が通ったときだけ**、Match.configuration を `.video` で save → facts を計画順に update
+///    `validate_update`（まだ保存されていない中断は `validate_append`）する（検証の意味論は
+///    逐次の保存と同じ）
+/// 3. **全件が通ったときだけ**、Match.configuration を `.video` で save → facts を計画順に
+///    update（まだ保存されていない中断は append）
 ///
 /// **検証に落ちたら 1 件も保存しない**（handball-project#388）。以前は configuration を先に
 /// save してから逐次 validate → update していたので、途中の違反で「`.video` なのに記録が
@@ -432,6 +435,7 @@ pub async fn commit_video_migration(
     video_source: VideoSource,
     phase_syncs: Vec<VideoSyncInput>,
     stoppage_syncs: Vec<VideoSyncInput>,
+    added_pauses: Vec<AddedPauseInput>,
 ) -> Result<(), CoreWriteError> {
     let mut match_ = repo.load_match(match_id).await?;
     let facts = repo.load_fact_log(match_id).await?;
@@ -441,24 +445,40 @@ pub async fn commit_video_migration(
     let roster =
         write::roster_context_from_players(match_.home_team_id, match_.away_team_id, &players);
 
-    let updated = write::video_migration_plan(&facts, &phase_syncs, &stoppage_syncs)?;
+    let planned =
+        write::video_migration_plan(&facts, &phase_syncs, &stoppage_syncs, &added_pauses)?;
+    let stored_ids: BTreeSet<FactId> = facts.iter().map(|f| f.id).collect();
 
     match_.configuration = MatchConfiguration::Video(video_source);
 
-    let mut working = facts;
-    for fact in &updated {
-        let issues = validators::validate_update(fact, &working, &match_, roster.as_ref());
+    // 前回の commit が足した中断の古い位置は外しておく。やり直しで位置を変えたとき、ほかの中断と
+    // 重なって見えてしまう。
+    let mut working: Vec<MatchFact> = facts
+        .into_iter()
+        .filter(|f| !added_pauses.iter().any(|p| p.stamp.id == f.id))
+        .collect();
+    for fact in &planned {
+        let issues = if working.iter().any(|f| f.id == fact.id) {
+            validators::validate_update(fact, &working, &match_, roster.as_ref())
+        } else {
+            validators::validate_append(fact, &working, &match_, roster.as_ref())
+        };
         if !issues.is_empty() {
             return Err(CoreWriteError::ValidationFailed { issues });
         }
-        if let Some(slot) = working.iter_mut().find(|f| f.id == fact.id) {
-            *slot = fact.clone();
+        match working.iter_mut().find(|f| f.id == fact.id) {
+            Some(slot) => *slot = fact.clone(),
+            None => working.push(fact.clone()),
         }
     }
 
     repo.save_match(match_).await?;
-    for fact in updated {
-        repo.update_fact(match_id, fact).await?;
+    for fact in planned {
+        if stored_ids.contains(&fact.id) {
+            repo.update_fact(match_id, fact).await?;
+        } else {
+            repo.append_fact(match_id, fact).await?;
+        }
     }
     Ok(())
 }

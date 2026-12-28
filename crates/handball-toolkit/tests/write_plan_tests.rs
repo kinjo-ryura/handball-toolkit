@@ -5,6 +5,8 @@
 //! - phase 自動補完計画を移植元 `RecordingScreenStore.ensureTimerPhasesCovering`
 //!   （とその store テスト群）と同セマンティクスで固定する
 
+mod fixtures;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use handball_toolkit::clock::{FactAnchor, MatchClock, VideoClock};
@@ -264,6 +266,7 @@ fn 移行計画は_phase_start_を_both_anchor_化し_play_を_video_clock_へ�
         &[phase.clone(), goal.clone()],
         &[sync(&phase, 10.0, 1810.0)],
         &[],
+        &[],
     )
     .expect("計画成立");
 
@@ -328,6 +331,7 @@ fn 移行計画は_stoppage_の_end_match_clock_を_start_と同値にする() {
         &[phase.clone(), pause.clone()],
         &[sync(&phase, 10.0, 1810.0)],
         &[sync(&pause, 400.0, 460.0)],
+        &[],
     )
     .expect("計画成立");
 
@@ -350,10 +354,32 @@ fn 移行計画は_stoppage_の_end_match_clock_を_start_と同値にする() {
     }
 }
 
+/// 再開した移行では、保存済みの動画だけの中断にも同期点の入力が付く（handball-project#1024）。
+#[test]
+fn 移行計画は_動画だけの中断に試合時計を足さず位置だけ直す() {
+    let phase = phase_start(0.0, 1800.0);
+    let pause = fixtures::video_stoppage(FactId(Uuid::new_v4()), StoppageKind::Pause, 400.0, 460.0);
+    let plan = video_migration_plan(
+        &[phase.clone(), pause.clone()],
+        &[sync(&phase, 10.0, 1810.0)],
+        &[sync(&pause, 500.0, 530.0)],
+        &[],
+    )
+    .expect("計画成立");
+    let video = |elapsed_seconds| FactAnchor::VideoClock(VideoClock { elapsed_seconds });
+    match &plan[1].payload {
+        MatchFactPayload::Control(ControlFact::Stoppage(payload)) => {
+            assert_eq!(payload.start_anchor, video(500.0));
+            assert_eq!(payload.end_anchor, Some(video(530.0)));
+        }
+        other => panic!("Stoppage を期待したが {other:?}"),
+    }
+}
+
 #[test]
 fn 移行計画は_sync_欠落を拒否する() {
     let phase = phase_start(0.0, 1800.0);
-    let result = video_migration_plan(std::slice::from_ref(&phase), &[], &[]);
+    let result = video_migration_plan(std::slice::from_ref(&phase), &[], &[], &[]);
     assert_eq!(
         result,
         Err(VideoMigrationPlanError::MissingPhaseSync { fact_id: phase.id })
@@ -372,6 +398,7 @@ fn 移行計画は_video_anchor_済み_play_を触らない() {
     let plan = video_migration_plan(
         &[phase.clone(), converted.clone()],
         &[sync(&phase, 10.0, 1810.0)],
+        &[],
         &[],
     )
     .expect("計画成立");
