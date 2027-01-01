@@ -125,9 +125,9 @@
     },
     {
       "name": "async-trait",
-      "version": "0.1.92",
+      "version": "0.1.95",
       "origin": "registry",
-      "sourceUrl": "https://crates.io/crates/async-trait/0.1.92",
+      "sourceUrl": "https://crates.io/crates/async-trait/0.1.95",
       "licenseIndexes": [
         0
       ]
@@ -603,9 +603,9 @@
     },
     {
       "name": "uuid",
-      "version": "1.29.3",
+      "version": "1.30.0",
       "origin": "registry",
-      "sourceUrl": "https://crates.io/crates/uuid/1.29.3",
+      "sourceUrl": "https://crates.io/crates/uuid/1.30.0",
       "licenseIndexes": [
         18
       ]
